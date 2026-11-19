@@ -1,0 +1,344 @@
+import { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { loadDb } from '../mockDb';
+import type { Case, Subject, CaseStatus } from '../mockDb';
+import {
+  Search,
+  AlertCircle,
+  Shield,
+  ClipboardCheck,
+  Archive,
+} from 'lucide-react';
+
+const STAGE_CONFIG: Record<string, {
+  status: CaseStatus;
+  title: string;
+  description: string;
+  color: string;
+  icon: React.ReactNode;
+  filterFn?: (c: Case) => boolean;
+}> = {
+  '1': {
+    status: 'PRELIMINARY',
+    title: '1단계 · 조사 계획',
+    description: '비위사실 혐의점을 기반으로 조사 목적, 대상 및 일정, 조사관 편성을 수립하고 조사 명령서를 등록하는 단계입니다.',
+    color: '#8b5cf6',
+    icon: <Search size={22} />,
+  },
+  '2': {
+    status: 'MAIN',
+    title: '2단계 · 본조사(증거/출석)',
+    description: '피조사자 출석 요구, 문답서·진술조서 작성, 디지털 증거물 수집 및 등록이 진행되는 단계입니다.',
+    color: '#3b82f6',
+    icon: <Shield size={22} />,
+  },
+  '3': {
+    status: 'REPORTING',
+    title: '3단계 · 조사 결과',
+    description: '감찰결과보고서 파일 첨부 및 조사관 종합의견서 기록이 진행되는 단계입니다.',
+    color: '#10b981',
+    icon: <ClipboardCheck size={22} />,
+  },
+  '4': {
+    status: 'DISPOSITION',
+    title: '4단계 · 처분심의',
+    description: '처분심의위원회 운영, 심의 의결 및 징계 양정 검토가 진행되는 단계입니다.',
+    color: '#6366f1',
+    icon: <ClipboardCheck size={22} />,
+  },
+  '5': {
+    status: 'ARCHIVED',
+    title: '5단계 · 재심의 신청',
+    description: '처분 결과에 이의를 제기하여 재심의가 신청된 사건 목록입니다.',
+    color: '#f97316',
+    icon: <Archive size={22} />,
+    filterFn: (c) => c.status === 'ARCHIVED' && (c as any).appealStatus === 'REQUESTED',
+  },
+  '6': {
+    status: 'ARCHIVED',
+    title: '6단계 · 재심의 결과',
+    description: '재심의 진행 후 최종 결과가 확정된 사건 목록입니다.',
+    color: '#ec4899',
+    icon: <Archive size={22} />,
+    filterFn: (c) => c.status === 'ARCHIVED' && (c as any).appealStatus === 'RESOLVED',
+  },
+};
+
+const STAGE_NAV_ITEMS = [
+  { key: '1', path: '/cases/stage/1', label: '1. 조사 계획' },
+  { key: '2', path: '/cases/stage/2', label: '2. 본조사' },
+  { key: '3', path: '/cases/stage/3', label: '3. 조사 결과' },
+  { key: '4', path: '/cases/stage/4', label: '4. 처분심의' },
+  { key: '5', path: '/cases/stage/5', label: '5. 재심의 신청' },
+  { key: '6', path: '/cases/stage/6', label: '6. 재심의 결과' },
+];
+
+export default function CasesByStage() {
+  const { stage } = useParams<{ stage: string }>();
+  const navigate = useNavigate();
+  const [cases, setCases] = useState<Case[]>([]);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  // 0단계(사건등록)나 7단계(종결사건) 접근 시 적절한 화면으로 이동
+  useEffect(() => {
+    if (stage === '0') {
+      navigate('/cases/stage/1', { replace: true });
+    } else if (stage === '7') {
+      navigate('/', { replace: true });
+    }
+  }, [stage, navigate]);
+
+  const currentStageKey = stage && STAGE_CONFIG[stage] ? stage : '1';
+  const config = STAGE_CONFIG[currentStageKey];
+
+  useEffect(() => {
+    if (!config) return;
+    const db = loadDb();
+    setSubjects(db.subjects);
+    const filteredCases = config.filterFn
+      ? db.cases.filter(config.filterFn)
+      : db.cases.filter(c => c.status === config.status);
+    setCases(filteredCases);
+  }, [stage, config]);
+
+  if (!config) {
+    return (
+      <div className="card" style={{ textAlign: 'center', padding: '3rem' }}>
+        <p style={{ color: 'var(--text-muted)' }}>유효하지 않은 진행 단계입니다.</p>
+        <button className="btn btn-primary" style={{ marginTop: '1rem' }} onClick={() => navigate('/cases/stage/1')}>
+          1단계 조사 계획으로 이동
+        </button>
+      </div>
+    );
+  }
+
+  // 심플 1줄 검색 필터링
+  const filtered = cases.filter(c => {
+    if (!searchTerm) return true;
+    const query = searchTerm.toLowerCase();
+    const subject = subjects.find(s => s.id === c.subjectId);
+    return (
+      (c.caseNumber || '').toLowerCase().includes(query) ||
+      (c.violationType || '').toLowerCase().includes(query) ||
+      (c.summary || '').toLowerCase().includes(query) ||
+      (subject?.name || '').toLowerCase().includes(query) ||
+      (subject?.militaryId || '').toLowerCase().includes(query) ||
+      (subject?.affiliation || '').toLowerCase().includes(query) ||
+      (subject?.rank || '').toLowerCase().includes(query)
+    );
+  });
+
+  return (
+    <div>
+      {/* 단계별 헤더 */}
+      <div className="page-header" style={{ marginBottom: '1.25rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+          <div style={{
+            padding: '0.75rem',
+            borderRadius: '0.75rem',
+            background: `${config.color}22`,
+            color: config.color,
+          }}>
+            {config.icon}
+          </div>
+          <div>
+            <h1 className="page-title" style={{ color: config.color, margin: 0 }}>{config.title}</h1>
+            <p className="page-description" style={{ margin: 0, marginTop: '0.25rem' }}>{config.description}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* 단계 바로가기 네비게이터 */}
+      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem', flexWrap: 'wrap' }}>
+        {STAGE_NAV_ITEMS.map((item) => {
+          const isSelected = item.key === currentStageKey;
+          return (
+            <button
+              key={item.key}
+              onClick={() => navigate(item.path)}
+              style={{
+                padding: '0.4rem 0.85rem',
+                borderRadius: '999px',
+                border: `1px solid ${isSelected ? config.color : 'var(--surface-border)'}`,
+                background: isSelected ? `${config.color}22` : 'rgba(255,255,255,0.03)',
+                color: isSelected ? config.color : 'var(--text-muted)',
+                fontSize: '0.82rem',
+                cursor: 'pointer',
+                fontWeight: isSelected ? 'bold' : 'normal',
+                transition: 'all 0.15s',
+              }}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 단일 간결 검색 바 (다중 필터는 직무감찰 현황 전용으로 이전) */}
+      <div className="card" style={{ marginBottom: '1.25rem', padding: '0.85rem 1.25rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <Search size={18} color="var(--text-muted)" />
+          <input
+            type="text"
+            placeholder={`${config.title} 사건 검색 (사건번호, 관련자 성명, 계급, 소속, 비위유형 입력)...`}
+            value={searchTerm}
+            onChange={e => setSearchTerm(e.target.value)}
+            style={{
+              flex: 1,
+              background: 'transparent',
+              border: 'none',
+              outline: 'none',
+              color: 'white',
+              fontSize: '0.9rem',
+            }}
+          />
+          {searchTerm && (
+            <button
+              onClick={() => setSearchTerm('')}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: 'var(--text-muted)',
+                cursor: 'pointer',
+                fontSize: '0.8rem',
+              }}
+            >
+              초기화
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* 단계별 사건 매트릭스 표 */}
+      {filtered.length === 0 ? (
+        <div className="card" style={{ textAlign: 'center', padding: '3.5rem' }}>
+          <AlertCircle size={44} color="var(--text-muted)" style={{ margin: '0 auto 1rem' }} />
+          <p style={{ color: 'var(--text-muted)', fontSize: '1rem', marginBottom: '1rem' }}>
+            {searchTerm ? '검색어와 일치하는 사건이 없습니다.' : '현재 단계에 등록된 사건이 없습니다.'}
+          </p>
+          {searchTerm && (
+            <button className="btn btn-outline" onClick={() => setSearchTerm('')}>
+              검색창 비우기
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+          <div className="table-container" style={{ maxHeight: '650px', overflowY: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+              <thead style={{ position: 'sticky', top: 0, background: '#1e212b', zIndex: 2 }}>
+                <tr style={{ borderBottom: '2px solid var(--surface-border)' }}>
+                  <th style={{ padding: '0.85rem 0.75rem', textAlign: 'center', width: '50px' }}>순번</th>
+                  <th style={{ padding: '0.85rem 0.75rem', textAlign: 'left' }}>사건번호</th>
+                  <th style={{ padding: '0.85rem 0.75rem', textAlign: 'left' }}>관련자 (대상자)</th>
+                  <th style={{ padding: '0.85rem 0.75rem', textAlign: 'left', whiteSpace: 'nowrap', minWidth: '150px' }}>비위 유형</th>
+                  <th style={{ padding: '0.85rem 0.75rem', textAlign: 'left' }}>발생일자</th>
+                  <th style={{ padding: '0.85rem 0.75rem', textAlign: 'left', width: '35%' }}>비위 사실 요지</th>
+                  <th style={{ padding: '0.85rem 0.75rem', textAlign: 'center', width: '90px' }}>관리</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((c, idx) => {
+                  const subject = subjects.find(s => s.id === c.subjectId);
+                  return (
+                    <tr
+                      key={c.id}
+                      onClick={() => navigate(`/cases/${c.id}`)}
+                      style={{
+                        cursor: 'pointer',
+                        borderBottom: '1px solid rgba(255,255,255,0.05)',
+                        transition: 'background 0.15s ease',
+                      }}
+                      onMouseEnter={e => (e.currentTarget.style.background = 'rgba(59, 130, 246, 0.08)')}
+                      onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+                    >
+                      <td style={{ padding: '0.75rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
+                        {idx + 1}
+                      </td>
+                      <td style={{ padding: '0.75rem', fontWeight: 'bold', color: 'white', whiteSpace: 'nowrap' }}>
+                        {c.caseNumber}
+                      </td>
+                      <td style={{ padding: '0.75rem', whiteSpace: 'nowrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                          <span style={{
+                            width: '26px',
+                            height: '26px',
+                            borderRadius: '50%',
+                            background: 'rgba(59, 130, 246, 0.2)',
+                            color: 'var(--primary)',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: '0.75rem',
+                            fontWeight: 'bold',
+                          }}>
+                            {subject?.name?.slice(0, 1) || '관'}
+                          </span>
+                          <div>
+                            <div style={{ fontWeight: '600', color: '#f1f5f9' }}>
+                              {subject?.name || '미등록'} <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>({subject?.rank || ''})</span>
+                            </div>
+                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                              {subject?.affiliation} · {subject?.militaryId}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td style={{ padding: '0.75rem', whiteSpace: 'nowrap' }}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', alignItems: 'center' }}>
+                          {(c.violationType || '').split(',').map(s => s.trim()).filter(Boolean).map((v, i) => (
+                            <span
+                              key={i}
+                              style={{
+                                display: 'inline-block',
+                                whiteSpace: 'nowrap',
+                                padding: '0.2rem 0.55rem',
+                                borderRadius: '0.35rem',
+                                background: 'rgba(255, 255, 255, 0.08)',
+                                color: '#e2e8f0',
+                                fontSize: '0.78rem',
+                                border: '1px solid rgba(255, 255, 255, 0.08)',
+                              }}
+                            >
+                              {v}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td style={{ padding: '0.75rem', color: 'var(--text-muted)', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
+                        {c.incidentDate}
+                      </td>
+                      <td style={{ padding: '0.75rem', color: '#cbd5e1', fontSize: '0.8rem' }} title={c.summary}>
+                        <div style={{
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                          maxWidth: '380px',
+                        }}>
+                          {c.summary}
+                        </div>
+                      </td>
+                      <td style={{ padding: '0.75rem', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                        <button
+                          className="btn btn-outline"
+                          style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigate(`/cases/${c.id}`);
+                          }}
+                        >
+                          조회
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
