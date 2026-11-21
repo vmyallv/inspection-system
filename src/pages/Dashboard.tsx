@@ -381,7 +381,7 @@ export default function Dashboard() {
                       onMouseEnter={e => (e.currentTarget.style.background = 'rgba(59, 130, 246, 0.08)')}
                       onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
                     >
-                      <td style={{ fontWeight: '600', padding: '0.7rem', color: 'white' }}>{c.caseNumber}</td>
+                      <td style={{ fontWeight: '600', padding: '0.7rem', color: 'var(--text-main)' }}>{c.caseNumber}</td>
                       <td style={{ fontSize: '0.82rem', color: 'var(--text-muted)', padding: '0.7rem' }}>{c.incidentDate}</td>
                       <td style={{ padding: '0.7rem' }}>
                         <strong>{subject?.name}</strong> <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>({subject?.affiliation} · {subject?.rank})</span>
@@ -396,10 +396,11 @@ export default function Dashboard() {
                                 whiteSpace: 'nowrap',
                                 padding: '0.2rem 0.55rem',
                                 borderRadius: '0.35rem',
-                                background: 'rgba(255, 255, 255, 0.08)',
-                                color: '#e2e8f0',
+                                background: '#f1f5f9',
+                                color: '#0f172a',
+                                fontWeight: '600',
                                 fontSize: '0.78rem',
-                                border: '1px solid rgba(255, 255, 255, 0.08)',
+                                border: '1px solid #cbd5e1',
                               }}
                             >
                               {v}
@@ -437,7 +438,7 @@ export default function Dashboard() {
       <div id="archive-matrix" style={{ marginTop: '2.5rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '1rem' }}>
           <div>
-            <h2 className="card-title" style={{ margin: 0, fontSize: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#f1f5f9' }}>
+            <h2 className="card-title" style={{ margin: 0, fontSize: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#0f172a' }}>
               <Archive size={22} color="var(--primary)" /> 종결사건 데이터베이스 매트릭스
             </h2>
             <p className="page-description" style={{ margin: 0, marginTop: '0.25rem' }}>
@@ -461,7 +462,7 @@ export default function Dashboard() {
           <div className="card stat-card" style={{ padding: '0.9rem' }}>
             <div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>종결 사건 총계</div>
-              <div style={{ fontSize: '1.35rem', fontWeight: 'bold', color: 'white', marginTop: '0.2rem' }}>
+              <div style={{ fontSize: '1.35rem', fontWeight: 'bold', color: 'var(--text-main)', marginTop: '0.2rem' }}>
                 {filteredArchivedCases.length}건
               </div>
             </div>
@@ -537,10 +538,10 @@ export default function Dashboard() {
                 style={{
                   width: '100%',
                   padding: '0.55rem 0.75rem 0.55rem 2.2rem',
-                  background: 'rgba(0,0,0,0.3)',
-                  border: '1px solid var(--surface-border)',
+                  background: '#ffffff',
+                  border: '1px solid #cbd5e1',
                   borderRadius: '0.5rem',
-                  color: 'white',
+                  color: 'var(--text-main)',
                   fontSize: '0.85rem',
                 }}
               />
@@ -556,10 +557,10 @@ export default function Dashboard() {
                 style={{
                   width: '100%',
                   padding: '0.55rem 0.75rem 0.55rem 2.2rem',
-                  background: 'rgba(0,0,0,0.3)',
-                  border: '1px solid var(--surface-border)',
+                  background: '#ffffff',
+                  border: '1px solid #cbd5e1',
                   borderRadius: '0.5rem',
-                  color: 'white',
+                  color: 'var(--text-main)',
                   fontSize: '0.85rem',
                 }}
               />
@@ -589,12 +590,12 @@ export default function Dashboard() {
                 style={{
                   padding: '0.28rem 0.65rem',
                   borderRadius: '0.35rem',
-                  border: '1px solid var(--surface-border)',
-                  background: selectedViolations.length === 0 ? 'var(--primary)' : 'rgba(255,255,255,0.05)',
-                  color: selectedViolations.length === 0 ? 'white' : 'var(--text-muted)',
+                  border: `1px solid ${selectedViolations.length === 0 ? 'var(--primary)' : '#cbd5e1'}`,
+                  background: selectedViolations.length === 0 ? 'var(--primary)' : '#ffffff',
+                  color: selectedViolations.length === 0 ? '#ffffff' : '#334155',
                   fontSize: '0.78rem',
                   cursor: 'pointer',
-                  fontWeight: selectedViolations.length === 0 ? 'bold' : 'normal',
+                  fontWeight: selectedViolations.length === 0 ? 'bold' : '500',
                 }}
               >
                 전체
@@ -609,15 +610,15 @@ export default function Dashboard() {
                     style={{
                       padding: '0.28rem 0.65rem',
                       borderRadius: '0.35rem',
-                      border: `1px solid ${isSelected ? 'var(--primary)' : 'var(--surface-border)'}`,
-                      background: isSelected ? 'rgba(59, 130, 246, 0.25)' : 'rgba(255,255,255,0.05)',
-                      color: isSelected ? '#60a5fa' : 'var(--text-muted)',
+                      border: `1px solid ${isSelected ? '#2563eb' : '#cbd5e1'}`,
+                      background: isSelected ? '#eff6ff' : '#ffffff',
+                      color: isSelected ? '#1d4ed8' : '#334155',
                       fontSize: '0.78rem',
                       cursor: 'pointer',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '0.3rem',
-                      fontWeight: isSelected ? 'bold' : 'normal',
+                      fontWeight: isSelected ? 'bold' : '500',
                       transition: 'all 0.15s',
                     }}
                   >
@@ -680,7 +681,7 @@ export default function Dashboard() {
 
           <div style={{ marginTop: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
             <span>
-              검색 결과: <strong style={{ color: 'white' }}>{sortedArchivedCases.length}</strong>건 (전체 {archivedCasesList.length}건 중)
+              검색 결과: <strong style={{ color: 'var(--text-main)' }}>{sortedArchivedCases.length}</strong>건 (전체 {archivedCasesList.length}건 중)
             </span>
             <span style={{ fontSize: '0.78rem' }}>
               행을 클릭하면 해당 사건의 상세 페이지로 이동합니다.
@@ -703,7 +704,7 @@ export default function Dashboard() {
           <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
             <div className="table-container" style={{ maxHeight: '600px', overflowY: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
-                <thead style={{ position: 'sticky', top: 0, background: '#1e212b', zIndex: 2 }}>
+                <thead style={{ position: 'sticky', top: 0, background: '#f8fafc', zIndex: 2 }}>
                   <tr style={{ borderBottom: '2px solid var(--surface-border)' }}>
                     <th style={{ padding: '0.8rem 0.7rem', textAlign: 'center', width: '45px' }}>#</th>
                     <th
@@ -769,40 +770,67 @@ export default function Dashboard() {
                           borderBottom: '1px solid rgba(255,255,255,0.05)',
                           transition: 'background 0.15s ease',
                         }}
-                        onMouseEnter={e => (e.currentTarget.style.background = 'rgba(59, 130, 246, 0.08)')}
+                        onMouseEnter={e => (e.currentTarget.style.background = '#f1f5f9')}
                         onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
                       >
                         <td style={{ padding: '0.75rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.78rem' }}>
                           {idx + 1}
                         </td>
-                        <td style={{ padding: '0.75rem', fontWeight: 'bold', color: 'white', whiteSpace: 'nowrap' }}>
+                        <td style={{ padding: '0.75rem', fontWeight: 'bold', color: 'var(--text-main)', whiteSpace: 'nowrap' }}>
                           {c.caseNumber}
                         </td>
                         <td style={{ padding: '0.75rem', whiteSpace: 'nowrap' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                            <span style={{
-                              width: '26px',
-                              height: '26px',
-                              borderRadius: '50%',
-                              background: 'rgba(59, 130, 246, 0.2)',
-                              color: 'var(--primary)',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontSize: '0.75rem',
-                              fontWeight: 'bold',
-                            }}>
-                              {subject?.name?.slice(0, 1) || '관'}
-                            </span>
-                            <div>
-                              <div style={{ fontWeight: '600', color: '#f1f5f9' }}>
-                                {subject?.name || '미등록'} <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>({subject?.rank || ''})</span>
-                              </div>
-                              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                                {subject?.affiliation} · {subject?.militaryId}
+                          {c.inspectionType === '직무감찰' && c.hasTargetPersons === false ? (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                              <span style={{
+                                width: '26px',
+                                height: '26px',
+                                borderRadius: '50%',
+                                background: '#f5f3ff',
+                                color: '#8b5cf6',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontSize: '0.75rem',
+                                fontWeight: 'bold',
+                              }}>
+                                직
+                              </span>
+                              <div>
+                                <div style={{ fontWeight: '600', color: '#64748b' }}>
+                                  대상자 없음
+                                </div>
+                                <div style={{ fontSize: '0.75rem', color: '#8b5cf6' }}>
+                                  {c.targetDepartment || c.departmentCode} (업무 실태)
+                                </div>
                               </div>
                             </div>
-                          </div>
+                          ) : (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                              <span style={{
+                                width: '26px',
+                                height: '26px',
+                                borderRadius: '50%',
+                                background: 'rgba(59, 130, 246, 0.2)',
+                                color: 'var(--primary)',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontSize: '0.75rem',
+                                fontWeight: 'bold',
+                              }}>
+                                {c.targetPersonNames ? c.targetPersonNames.slice(0, 1) : (subject?.name?.slice(0, 1) || '관')}
+                              </span>
+                              <div>
+                                <div style={{ fontWeight: '600', color: '#0f172a' }}>
+                                  {c.targetPersonNames || subject?.name || '미등록'} <span style={{ fontSize: '0.75rem', color: '#475569' }}>({subject?.rank || ''})</span>
+                                </div>
+                                <div style={{ fontSize: '0.75rem', color: '#475569' }}>
+                                  {subject ? `${subject.affiliation} · ${subject.militaryId}` : (c.targetDepartment || '')}
+                                </div>
+                              </div>
+                            </div>
+                          )}
                         </td>
                         <td style={{ padding: '0.75rem', whiteSpace: 'nowrap' }}>
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', alignItems: 'center' }}>
@@ -814,10 +842,11 @@ export default function Dashboard() {
                                   whiteSpace: 'nowrap',
                                   padding: '0.25rem 0.6rem',
                                   borderRadius: '0.35rem',
-                                  background: 'rgba(255, 255, 255, 0.08)',
-                                  color: '#e2e8f0',
+                                  background: '#f1f5f9',
+                                  color: '#0f172a',
+                                  fontWeight: '600',
                                   fontSize: '0.8rem',
-                                  border: '1px solid rgba(255, 255, 255, 0.08)',
+                                  border: '1px solid #cbd5e1',
                                 }}
                               >
                                 {v}
@@ -876,7 +905,7 @@ export default function Dashboard() {
                             <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>-</span>
                           )}
                         </td>
-                        <td style={{ padding: '0.75rem', color: '#cbd5e1', fontSize: '0.8rem', maxWidth: '240px' }} title={c.summary}>
+                        <td style={{ padding: '0.75rem', color: 'var(--text-main)', fontSize: '0.8rem', maxWidth: '240px' }} title={c.summary}>
                           <div style={{
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',

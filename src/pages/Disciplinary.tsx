@@ -259,7 +259,7 @@ export default function Disciplinary() {
         <div className="card stat-card" style={{ padding: '1rem' }}>
           <div>
             <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>총 징계처분 건수</div>
-            <div style={{ fontSize: '1.4rem', fontWeight: 'bold', color: 'white', marginTop: '0.2rem' }}>
+            <div style={{ fontSize: '1.4rem', fontWeight: 'bold', color: 'var(--text-main)', marginTop: '0.2rem' }}>
               {totalCount}건
             </div>
           </div>
@@ -313,7 +313,7 @@ export default function Disciplinary() {
           marginBottom: '1.5rem',
           padding: '1.5rem',
           border: '1px solid rgba(245, 158, 11, 0.35)',
-          background: '#191b22',
+          background: '#f8fafc',
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
             <div>
@@ -647,10 +647,10 @@ export default function Disciplinary() {
               style={{
                 width: '100%',
                 padding: '0.55rem 0.75rem 0.55rem 2.2rem',
-                background: 'rgba(0,0,0,0.3)',
-                border: '1px solid var(--surface-border)',
+                background: '#ffffff',
+                border: '1px solid #cbd5e1',
                 borderRadius: '0.5rem',
-                color: 'white',
+                color: 'var(--text-main)',
                 fontSize: '0.85rem',
               }}
             />
@@ -704,7 +704,7 @@ export default function Disciplinary() {
 
         <div style={{ marginTop: '0.65rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
           <span>
-            검색 결과: <strong style={{ color: 'white' }}>{filteredRecords.length}</strong>건 (전체 {records.length}건 중)
+            검색 결과: <strong style={{ color: 'var(--text-main)' }}>{filteredRecords.length}</strong>건 (전체 {records.length}건 중)
           </span>
           <span style={{ fontSize: '0.78rem' }}>
             연동된 감찰 사건번호 클릭 시 상세 조사 워크플로우로 이동합니다.
@@ -724,7 +724,7 @@ export default function Disciplinary() {
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
           <div className="table-container" style={{ maxHeight: '650px', overflowY: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
-              <thead style={{ position: 'sticky', top: 0, background: '#1e212b', zIndex: 2 }}>
+              <thead style={{ position: 'sticky', top: 0, background: '#f8fafc', zIndex: 2 }}>
                 <tr style={{ borderBottom: '2px solid var(--surface-border)' }}>
                   <th style={{ padding: '0.85rem 0.75rem', textAlign: 'center', width: '50px' }}>순번</th>
                   <th style={{ padding: '0.85rem 0.75rem', textAlign: 'left', whiteSpace: 'nowrap' }}>의결일자</th>
@@ -782,10 +782,10 @@ export default function Disciplinary() {
                             {subject?.name?.slice(0, 1) || '대'}
                           </span>
                           <div>
-                            <div style={{ fontWeight: '600', color: '#f1f5f9' }}>
-                              {subject?.name || '미등록'} <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>({subject?.rank || ''})</span>
+                            <div style={{ fontWeight: '600', color: '#0f172a' }}>
+                              {subject?.name || '미등록'} <span style={{ fontSize: '0.75rem', color: '#475569' }}>({subject?.rank || ''})</span>
                             </div>
-                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                            <div style={{ fontSize: '0.75rem', color: '#475569' }}>
                               {subject?.affiliation} · {subject?.militaryId}
                             </div>
                           </div>
@@ -830,10 +830,11 @@ export default function Disciplinary() {
                             display: 'inline-block',
                             padding: '0.2rem 0.55rem',
                             borderRadius: '0.35rem',
-                            background: 'rgba(255, 255, 255, 0.08)',
-                            color: '#e2e8f0',
+                            background: '#f1f5f9',
+                            color: '#0f172a',
                             fontSize: '0.8rem',
-                            fontWeight: '500',
+                            fontWeight: '600',
+                            border: '1px solid #cbd5e1',
                             whiteSpace: 'nowrap',
                           }}>
                             {r.standardSubItem}
@@ -847,8 +848,8 @@ export default function Disciplinary() {
                           fontSize: '0.75rem',
                           padding: '0.15rem 0.45rem',
                           borderRadius: '0.25rem',
-                          background: r.severity === '고의' ? 'rgba(239, 68, 68, 0.2)' : r.severity === '중과실' ? 'rgba(245, 158, 11, 0.2)' : 'rgba(255,255,255,0.06)',
-                          color: r.severity === '고의' ? 'var(--danger)' : r.severity === '중과실' ? 'var(--warning)' : '#cbd5e1',
+                          background: r.severity === '고의' ? 'rgba(239, 68, 68, 0.15)' : r.severity === '중과실' ? 'rgba(245, 158, 11, 0.15)' : '#f1f5f9',
+                          color: r.severity === '고의' ? 'var(--danger)' : r.severity === '중과실' ? 'var(--warning)' : '#475569',
                           fontWeight: 'bold',
                         }}>
                           {r.severity}
@@ -863,16 +864,16 @@ export default function Disciplinary() {
                           fontWeight: 'bold',
                           fontSize: '0.8rem',
                           background: isHeavy
-                            ? 'rgba(239, 68, 68, 0.2)'
+                            ? 'rgba(239, 68, 68, 0.15)'
                             : isLight
-                            ? 'rgba(245, 158, 11, 0.2)'
-                            : 'rgba(59, 130, 246, 0.2)',
+                            ? 'rgba(245, 158, 11, 0.15)'
+                            : 'rgba(37, 99, 235, 0.15)',
                           color: isHeavy
                             ? 'var(--danger)'
                             : isLight
                             ? 'var(--warning)'
-                            : '#60a5fa',
-                          border: `1px solid ${isHeavy ? 'rgba(239, 68, 68, 0.4)' : isLight ? 'rgba(245, 158, 11, 0.4)' : 'transparent'}`,
+                            : '#1d4ed8',
+                          border: `1px solid ${isHeavy ? 'rgba(239, 68, 68, 0.3)' : isLight ? 'rgba(245, 158, 11, 0.3)' : 'rgba(37, 99, 235, 0.3)'}`,
                         }}>
                           {r.finalPenalty}
                         </span>
@@ -884,7 +885,7 @@ export default function Disciplinary() {
                       </td>
 
                       {/* 징계 사유 요지 */}
-                      <td style={{ padding: '0.75rem', color: '#cbd5e1', fontSize: '0.82rem', lineHeight: 1.4 }} title={r.reasonSummary}>
+                      <td style={{ padding: '0.75rem', color: 'var(--text-main)', fontSize: '0.82rem', lineHeight: 1.4 }} title={r.reasonSummary}>
                         {r.reasonSummary}
                       </td>
 
@@ -929,19 +930,19 @@ export default function Disciplinary() {
             {/* 모달 헤더 */}
             <div style={{
               padding: '1.25rem 1.5rem',
-              borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              background: '#1a1c23',
+              background: '#ffffff',
+              borderBottom: '1px solid #e2e8f0',
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                 <BookOpen size={22} color="#f59e0b" />
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#f1f5f9' }}>
+                  <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#0f172a' }}>
                     공무원 징계기준 (공무원 징계령 시행규칙 별표 1 표준 양정표)
                   </h3>
-                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                  <span style={{ fontSize: '0.78rem', color: '#475569' }}>
                     비위 유형 및 과실 정도에 따른 공무원·군인 법정 징계양정 기준입니다.
                   </span>
                 </div>

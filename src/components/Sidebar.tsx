@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import shieldLogoImg from '../assets/shield-logo.png';
 import {
   LayoutDashboard,
   Users,
@@ -24,10 +25,10 @@ const CASE_STAGES = [
 export default function Sidebar() {
   const location = useLocation();
   const [casesOpen, setCasesOpen] = useState(
-    location.pathname.startsWith('/cases')
+    location.pathname.startsWith('/cases') || location.pathname === '/register'
   );
 
-  const isCasesActive = location.pathname.startsWith('/cases');
+  const isCasesActive = location.pathname.startsWith('/cases') || location.pathname === '/register';
 
   return (
     <aside className="sidebar">
@@ -48,7 +49,16 @@ export default function Sidebar() {
         onMouseLeave={e => (e.currentTarget.style.opacity = '1')}
         title="메인화면으로 이동"
       >
-        <ShieldAlert size={28} color="#3b82f6" />
+        <img
+          src={shieldLogoImg}
+          alt="국방감찰 로고"
+          style={{
+            width: '28px',
+            height: '32px',
+            objectFit: 'contain',
+            display: 'inline-block',
+          }}
+        />
         감찰정보시스템
       </Link>
 

@@ -23,10 +23,10 @@ export interface PreventionActivityLog {
   id: string;
   subjectId: string;
   date: string;
-  category: '청렴 면담·상담' | '청렴 모니터링' | '취약시기 예방점검' | '제보·단서 확인' | '제도개선 지도' | '기타';
+  category?: string;
   riskLevel: '정상' | '관심' | '주의' | '중점관리';
   inspector: string;
-  content: string;
+  content: string; // 예방감찰 내용
   followUpAction?: string;
 }
 
@@ -181,11 +181,19 @@ export interface SeizedItem { id: string; name: string; location: string; date: 
 export interface Committee { date: string; attendees: string; minutes: string; decision: string; }
 export interface AuditLog { id: string; caseId: string; action: string; user: string; timestamp: string; }
 
+export type InspectionType = '대인감찰' | '직무감찰';
+
 export interface Case {
   id: string;
   caseNumber: string;
   intakeRoute: string;
-  subjectId: string;
+  inspectionType?: InspectionType; // '대인감찰' | '직무감찰' (기본: '대인감찰')
+  hasTargetPersons?: boolean; // 직무감찰 시 대상자 지정 여부 (false면 대상자 없음)
+  targetDepartment?: string; // 직무감찰 대상 기관/부서
+  targetTask?: string; // 직무감찰 대상 업무/사업/분야
+  targetPersonNames?: string; // 직무감찰 시 관련자 직접 입력 명단 또는 요약
+  subjectId: string; // 주 대상자 ID (대상자가 없을 때는 '' 가능)
+  subjectIds?: string[]; // 복수 대상자 ID 목록
   relatedPersons?: string[];
   investigatorId: string;
   violationType: string;
@@ -304,10 +312,34 @@ const initialCases: Case[] = [
     preliminaryLogs: [], summons: [], interrogations: [], evidence: [], seizedItems: []
   },
   {
-    id: '11', caseNumber: '2025-민원-통신-003', intakeRoute: '민원', departmentCode: '통신',
+    id: '11', caseNumber: '2025-민원-통신-003', intakeRoute: '민원', departmentCode: '통신', inspectionType: '대인감찰',
     subjectId: '8', investigatorId: 'A03', violationType: '성실의무 위반', incidentDate: '2025-02-18',
     status: 'ARCHIVED', summary: '통신 장비 유지보수 용역 검수 소홀 및 결재 누락',
     finalDisposition: '경징계(견책)', dispositionDate: '2025-04-12', penaltyAmount: 0,
+    preliminaryLogs: [], summons: [], interrogations: [], evidence: [], seizedItems: []
+  },
+  {
+    id: '12', caseNumber: '2026-정기감찰-군수-005', intakeRoute: '정기감찰', departmentCode: '군수',
+    inspectionType: '직무감찰', hasTargetPersons: false, targetDepartment: '군수사령부 보급관리처', targetTask: '전투물자 조달 및 비축 관리 실태',
+    targetPersonNames: '대상자 없음 (부서 및 업무 중심 직무감찰)',
+    subjectId: '', relatedPersons: [], investigatorId: 'A02', violationType: '직무태만 및 직무유기', incidentDate: '2026-10-12',
+    status: 'MAIN', summary: '군수 보급물자 정기 재고조사 누락 및 비축물자 관리 소홀 실태 점검',
+    preliminaryPlan: {
+      purpose: '전투물자 조달 및 비축 실태 전수 점검',
+      target: '군수사령부 보급관리처 및 예하 보급창 업무 전반',
+      period: '2026-10-15 ~ 2026-11-10',
+      expected: '재고 실사 및 전산 장부 대조를 통한 규정 위반 여부 확인',
+      personnel: '주무조사관 이감찰, 조사관 박직무',
+      approved: true
+    },
+    preliminaryLogs: [], summons: [], interrogations: [], evidence: [], seizedItems: []
+  },
+  {
+    id: '13', caseNumber: '2026-기획감찰-시설-002', intakeRoute: '기획감찰', departmentCode: '시설',
+    inspectionType: '직무감찰', hasTargetPersons: true, targetDepartment: '시설지원단 공사과', targetTask: '군 관사 리모델링 공사 집행 실태',
+    targetPersonNames: '강호성(군무주사), 윤지훈(상사)',
+    subjectId: '7', subjectIds: ['7', '8'], relatedPersons: ['6'], investigatorId: 'A01', violationType: '공금 횡령·유용 및 회계 부정', incidentDate: '2026-09-20',
+    status: 'PRELIMINARY', summary: '관사 공사 시공 업체 부당 선정 및 공사비 부풀리기 의혹 실태 직무감찰',
     preliminaryLogs: [], summons: [], interrogations: [], evidence: [], seizedItems: []
   },
 ];
@@ -583,22 +615,66 @@ export const addAuditLog = (caseId: string, action: string) => {
   saveAuditLogs([...logs, newLog]);
 };
 
-export const addCaseAndSubject = (primarySubject: Omit<Subject, 'id'>, references: Omit<Subject, 'id'>[], caseData: Omit<Case, 'id'|'subjectId'|'status'|'preliminaryLogs'|'summons'|'interrogations'|'evidence'|'seizedItems'>) => {
+export const addSubject = (subject: Omit<Subject, 'id'>) => {
+  const db = loadDb();
+  const newSubject: Subject = {
+    id: Date.now().toString() + '-subj',
+    ...subject,
+  };
+  saveSubjects([...db.subjects, newSubject]);
+  return newSubject;
+};
+
+export const addCaseAndSubject = (
+  primarySubject: Omit<Subject, 'id'> | null,
+  references: Omit<Subject, 'id'>[],
+  caseData: Omit<Case, 'id'|'subjectId'|'status'|'preliminaryLogs'|'summons'|'interrogations'|'evidence'|'seizedItems'>,
+  additionalTargets: Omit<Subject, 'id'>[] = []
+) => {
   const db = loadDb();
   
-  const newPrimary: Subject = { id: Date.now().toString() + '-p', ...primarySubject };
+  let primaryId = '';
+  const newSubjects: Subject[] = [];
+  const targetIds: string[] = [];
+
+  if (primarySubject && primarySubject.name) {
+    const newPrimary: Subject = { id: Date.now().toString() + '-p', ...primarySubject };
+    primaryId = newPrimary.id;
+    targetIds.push(primaryId);
+    newSubjects.push(newPrimary);
+  }
+
+  if (additionalTargets && additionalTargets.length > 0) {
+    additionalTargets.forEach((at, i) => {
+      if (at.name) {
+        const extraSubj: Subject = { id: Date.now().toString() + `-tgt${i}`, ...at };
+        targetIds.push(extraSubj.id);
+        newSubjects.push(extraSubj);
+      }
+    });
+  }
+
   const newRefs = references.map((r, i) => ({ id: Date.now().toString() + `-r${i}`, ...r }));
+  newSubjects.push(...newRefs);
   
   const newCase: Case = { 
     id: Date.now().toString() + '-case', 
-    subjectId: newPrimary.id, 
-    status: 'INTAKE',
+    subjectId: primaryId, 
+    subjectIds: targetIds,
+    status: 'PRELIMINARY', // 1단계 조사 계획으로 바로 연계
     preliminaryLogs: [], summons: [], interrogations: [], evidence: [], seizedItems: [],
     ...caseData 
   };
 
-  saveSubjects([...db.subjects, newPrimary, ...newRefs]);
+  if (newSubjects.length > 0) {
+    saveSubjects([...db.subjects, ...newSubjects]);
+  }
   saveCases([...db.cases, newCase]);
-  addAuditLog(newCase.id, '사건 최초 인지 및 등록 완료');
+  
+  const logTitle = caseData.inspectionType === '직무감찰' 
+    ? `[직무감찰] ${caseData.targetDepartment || caseData.departmentCode} 신규 사건 등록 완료`
+    : `[대인감찰] ${primarySubject?.name || '대상자'} 신규 사건 등록 완료`;
+
+  addAuditLog(newCase.id, logTitle);
   return newCase;
 };

@@ -8,6 +8,8 @@ import {
   Shield,
   ClipboardCheck,
   Archive,
+  FolderPlus,
+  Briefcase,
 } from 'lucide-react';
 
 const STAGE_CONFIG: Record<string, {
@@ -24,6 +26,7 @@ const STAGE_CONFIG: Record<string, {
     description: '비위사실 혐의점을 기반으로 조사 목적, 대상 및 일정, 조사관 편성을 수립하고 조사 명령서를 등록하는 단계입니다.',
     color: '#8b5cf6',
     icon: <Search size={22} />,
+    filterFn: (c) => c.status === 'PRELIMINARY' || c.status === 'INTAKE',
   },
   '2': {
     status: 'MAIN',
@@ -132,7 +135,7 @@ export default function CasesByStage() {
   return (
     <div>
       {/* 단계별 헤더 */}
-      <div className="page-header" style={{ marginBottom: '1.25rem' }}>
+      <div className="page-header" style={{ marginBottom: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
           <div style={{
             padding: '0.75rem',
@@ -147,6 +150,23 @@ export default function CasesByStage() {
             <p className="page-description" style={{ margin: 0, marginTop: '0.25rem' }}>{config.description}</p>
           </div>
         </div>
+        {currentStageKey === '1' && (
+          <button
+            className="btn btn-primary"
+            onClick={() => navigate('/register')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              whiteSpace: 'nowrap',
+              padding: '0.6rem 1.1rem',
+              fontSize: '0.9rem',
+            }}
+          >
+            <FolderPlus size={18} />
+            신규 사건 등록
+          </button>
+        )}
       </div>
 
       {/* 단계 바로가기 네비게이터 */}
@@ -189,7 +209,7 @@ export default function CasesByStage() {
               background: 'transparent',
               border: 'none',
               outline: 'none',
-              color: 'white',
+              color: 'var(--text-main)',
               fontSize: '0.9rem',
             }}
           />
@@ -227,7 +247,7 @@ export default function CasesByStage() {
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
           <div className="table-container" style={{ maxHeight: '650px', overflowY: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
-              <thead style={{ position: 'sticky', top: 0, background: '#1e212b', zIndex: 2 }}>
+              <thead style={{ position: 'sticky', top: 0, background: '#f8fafc', zIndex: 2 }}>
                 <tr style={{ borderBottom: '2px solid var(--surface-border)' }}>
                   <th style={{ padding: '0.85rem 0.75rem', textAlign: 'center', width: '50px' }}>순번</th>
                   <th style={{ padding: '0.85rem 0.75rem', textAlign: 'left' }}>사건번호</th>
@@ -247,43 +267,75 @@ export default function CasesByStage() {
                       onClick={() => navigate(`/cases/${c.id}`)}
                       style={{
                         cursor: 'pointer',
-                        borderBottom: '1px solid rgba(255,255,255,0.05)',
+                        borderBottom: '1px solid var(--surface-border)',
                         transition: 'background 0.15s ease',
                       }}
-                      onMouseEnter={e => (e.currentTarget.style.background = 'rgba(59, 130, 246, 0.08)')}
+                      onMouseEnter={e => (e.currentTarget.style.background = '#f1f5f9')}
                       onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
                     >
                       <td style={{ padding: '0.75rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
                         {idx + 1}
                       </td>
-                      <td style={{ padding: '0.75rem', fontWeight: 'bold', color: 'white', whiteSpace: 'nowrap' }}>
+                      <td style={{ padding: '0.75rem', fontWeight: 'bold', color: 'var(--text-main)', whiteSpace: 'nowrap' }}>
                         {c.caseNumber}
                       </td>
                       <td style={{ padding: '0.75rem', whiteSpace: 'nowrap' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                          <span style={{
-                            width: '26px',
-                            height: '26px',
-                            borderRadius: '50%',
-                            background: 'rgba(59, 130, 246, 0.2)',
-                            color: 'var(--primary)',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: '0.75rem',
-                            fontWeight: 'bold',
-                          }}>
-                            {subject?.name?.slice(0, 1) || '관'}
-                          </span>
-                          <div>
-                            <div style={{ fontWeight: '600', color: '#f1f5f9' }}>
-                              {subject?.name || '미등록'} <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>({subject?.rank || ''})</span>
-                            </div>
-                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                              {subject?.affiliation} · {subject?.militaryId}
+                        {c.inspectionType === '직무감찰' && c.hasTargetPersons === false ? (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                            <span style={{
+                              width: '26px',
+                              height: '26px',
+                              borderRadius: '50%',
+                              background: '#f5f3ff',
+                              color: '#8b5cf6',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}>
+                              <Briefcase size={14} />
+                            </span>
+                            <div>
+                              <div style={{ fontWeight: '700', color: '#64748b', fontSize: '0.88rem' }}>
+                                대상자 없음
+                              </div>
+                              <div style={{ fontSize: '0.75rem', color: '#8b5cf6' }}>
+                                {c.targetDepartment || c.departmentCode} (업무 실태)
+                              </div>
                             </div>
                           </div>
-                        </div>
+                        ) : (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                            <span style={{
+                              width: '26px',
+                              height: '26px',
+                              borderRadius: '50%',
+                              background: c.inspectionType === '직무감찰' ? 'rgba(139, 92, 246, 0.15)' : 'rgba(59, 130, 246, 0.2)',
+                              color: c.inspectionType === '직무감찰' ? '#8b5cf6' : 'var(--primary)',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontSize: '0.75rem',
+                              fontWeight: 'bold',
+                            }}>
+                              {c.targetPersonNames
+                                ? c.targetPersonNames.slice(0, 1)
+                                : (subject?.name?.slice(0, 1) || '관')}
+                            </span>
+                            <div>
+                              <div style={{ fontWeight: '600', color: '#0f172a' }}>
+                                {c.targetPersonNames || subject?.name || '미등록'}
+                                {subject?.rank && !c.targetPersonNames && (
+                                  <span style={{ fontSize: '0.75rem', color: '#475569' }}>
+                                    {' '}({subject.rank})
+                                  </span>
+                                )}
+                              </div>
+                              <div style={{ fontSize: '0.75rem', color: '#475569' }}>
+                                {subject ? `${subject.affiliation} · ${subject.militaryId}` : (c.targetDepartment || '')}
+                              </div>
+                            </div>
+                          </div>
+                        )}
                       </td>
                       <td style={{ padding: '0.75rem', whiteSpace: 'nowrap' }}>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', alignItems: 'center' }}>
@@ -295,10 +347,11 @@ export default function CasesByStage() {
                                 whiteSpace: 'nowrap',
                                 padding: '0.2rem 0.55rem',
                                 borderRadius: '0.35rem',
-                                background: 'rgba(255, 255, 255, 0.08)',
-                                color: '#e2e8f0',
+                                background: '#f1f5f9',
+                                color: '#0f172a',
+                                fontWeight: '600',
                                 fontSize: '0.78rem',
-                                border: '1px solid rgba(255, 255, 255, 0.08)',
+                                border: '1px solid #cbd5e1',
                               }}
                             >
                               {v}
@@ -309,7 +362,7 @@ export default function CasesByStage() {
                       <td style={{ padding: '0.75rem', color: 'var(--text-muted)', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
                         {c.incidentDate}
                       </td>
-                      <td style={{ padding: '0.75rem', color: '#cbd5e1', fontSize: '0.8rem' }} title={c.summary}>
+                      <td style={{ padding: '0.75rem', color: 'var(--text-main)', fontSize: '0.8rem' }} title={c.summary}>
                         <div style={{
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',

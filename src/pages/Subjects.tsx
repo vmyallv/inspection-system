@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { loadDb, CASE_STATUS_LABELS } from '../mockDb';
+import { loadDb, CASE_STATUS_LABELS, addSubject } from '../mockDb';
 import type { Case, Subject, PreventionActivityLog } from '../mockDb';
 import {
   Search,
@@ -9,12 +9,13 @@ import {
   Link as LinkIcon,
   ShieldAlert,
   ShieldCheck,
-  AlertTriangle,
   Network,
   X,
   Building2,
   ChevronRight,
   ExternalLink,
+  UserPlus,
+  FileText,
 } from 'lucide-react';
 
 const RISK_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
@@ -39,6 +40,38 @@ export default function Subjects() {
   const [isOrgModalOpen, setIsOrgModalOpen] = useState(false);
   const [selectedDeptGroup, setSelectedDeptGroup] = useState<string>('전체');
   const [orgSearchTerm, setOrgSearchTerm] = useState('');
+
+  // 신규 대상자 직접 등록 모달 상태
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [newSubName, setNewSubName] = useState('');
+  const [newSubMilitaryId, setNewSubMilitaryId] = useState('');
+  const [newSubAffiliation, setNewSubAffiliation] = useState('');
+  const [newSubRank, setNewSubRank] = useState('');
+  const [newSubType, setNewSubType] = useState<'PRIMARY' | 'REFERENCE'>('PRIMARY');
+
+  const handleAddSubjectSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newSubName.trim() || !newSubMilitaryId.trim() || !newSubAffiliation.trim() || !newSubRank.trim()) {
+      alert('모든 필수 항목을 입력해주세요.');
+      return;
+    }
+    const created = addSubject({
+      name: newSubName.trim(),
+      militaryId: newSubMilitaryId.trim(),
+      affiliation: newSubAffiliation.trim(),
+      rank: newSubRank.trim(),
+      type: newSubType,
+      departmentGroup: newSubAffiliation.trim().substring(0, 2) || '국방부',
+    });
+    alert(`${newSubName} 대상자가 시스템에 성공적으로 등록되었습니다.`);
+    setIsAddModalOpen(false);
+    setNewSubName('');
+    setNewSubMilitaryId('');
+    setNewSubAffiliation('');
+    setNewSubRank('');
+    refreshData();
+    setSelectedSubjectId(created.id);
+  };
 
   useEffect(() => {
     refreshData();
@@ -113,8 +146,8 @@ export default function Subjects() {
             display: 'flex',
             alignItems: 'center',
             gap: '0.75rem',
-            background: '#1a1c23',
-            border: '1px solid rgba(255, 255, 255, 0.1)',
+            background: '#ffffff',
+            border: '1px solid #cbd5e1',
             borderRadius: '0.5rem',
             padding: '0.2rem 1rem',
             position: 'relative',
@@ -130,7 +163,7 @@ export default function Subjects() {
                 padding: '0.65rem 0',
                 background: 'transparent',
                 border: 'none',
-                color: 'white',
+                color: 'var(--text-main)',
                 fontSize: '0.95rem',
                 outline: 'none',
               }}
@@ -152,10 +185,10 @@ export default function Subjects() {
                 top: '100%',
                 left: 0,
                 right: 0,
-                background: '#1c1e27',
-                border: '1px solid rgba(59, 130, 246, 0.35)',
+                background: '#ffffff',
+                border: '1px solid #cbd5e1',
                 borderRadius: '0.5rem',
-                boxShadow: '0 12px 30px rgba(0,0,0,0.55)',
+                boxShadow: '0 12px 30px rgba(0,0,0,0.12)',
                 zIndex: 50,
                 marginTop: '0.4rem',
                 maxHeight: '220px',
@@ -175,18 +208,18 @@ export default function Subjects() {
                       }}
                       style={{
                         padding: '0.7rem 1rem',
-                        borderBottom: '1px solid rgba(255, 255, 255, 0.05)',
+                        borderBottom: '1px solid #f1f5f9',
                         cursor: 'pointer',
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
                         fontSize: '0.88rem',
                       }}
-                      onMouseEnter={e => (e.currentTarget.style.background = 'rgba(59, 130, 246, 0.15)')}
+                      onMouseEnter={e => (e.currentTarget.style.background = '#f1f5f9')}
                       onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
                     >
                       <div>
-                        <strong style={{ color: 'white' }}>{sub.name}</strong>{' '}
+                        <strong style={{ color: 'var(--text-main)' }}>{sub.name}</strong>{' '}
                         <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>({sub.rank} · {sub.affiliation})</span>
                       </div>
                       <span style={{ fontSize: '0.78rem', color: 'var(--primary)' }}>{sub.militaryId}</span>
@@ -200,7 +233,7 @@ export default function Subjects() {
           {/* 조직도 팝업 열기 버튼 */}
           <button
             type="button"
-            className="btn btn-primary"
+            className="btn btn-outline"
             onClick={() => setIsOrgModalOpen(true)}
             style={{
               padding: '0.75rem 1.25rem',
@@ -213,6 +246,24 @@ export default function Subjects() {
           >
             <Network size={18} />
             조직도에서 선택
+          </button>
+
+          {/* 신규 대상자 직접 등록 버튼 */}
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => setIsAddModalOpen(true)}
+            style={{
+              padding: '0.75rem 1.25rem',
+              fontSize: '0.9rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <UserPlus size={18} />
+            신규 대상자 등록
           </button>
         </div>
       </div>
@@ -269,7 +320,7 @@ export default function Subjects() {
 
             {/* 예방감찰 메뉴 연계 바로가기 버튼 및 미니 지표 */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-              <div style={{ display: 'flex', gap: '1.25rem', background: '#1a1c23', padding: '0.75rem 1.25rem', borderRadius: '0.75rem', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
+              <div style={{ display: 'flex', gap: '1.25rem', background: '#f8fafc', padding: '0.75rem 1.25rem', borderRadius: '0.75rem', border: '1px solid #e2e8f0' }}>
                 <div>
                   <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>연루 감찰사건</div>
                   <div style={{ fontSize: '1.1rem', fontWeight: 'bold' }}>{subjectCases.length}건</div>
@@ -294,8 +345,24 @@ export default function Subjects() {
                 onClick={() => navigate('/prevention')}
               >
                 <ShieldCheck size={16} />
-                예방 감찰 메뉴로 이동
+                예방 감찰
                 <ExternalLink size={14} />
+              </button>
+
+              <button
+                className="btn btn-primary"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  padding: '0.75rem 1rem',
+                  fontSize: '0.85rem',
+                  whiteSpace: 'nowrap',
+                }}
+                onClick={() => navigate(`/register?subjectId=${selectedSubject.id}`)}
+              >
+                <FileText size={16} />
+                이 대상자로 조사사건 등록
               </button>
             </div>
           </div>
@@ -323,7 +390,7 @@ export default function Subjects() {
               </p>
 
               {subjectPreventionLogs.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)', background: '#191b22', borderRadius: '0.5rem' }}>
+                <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '0.5rem' }}>
                   <ShieldCheck size={28} color="#10b981" style={{ margin: '0 auto 0.5rem', opacity: 0.7 }} />
                   <p style={{ margin: 0, fontSize: '0.88rem' }}>등록된 예방감찰 기록이 없습니다.</p>
                   <button
@@ -342,40 +409,30 @@ export default function Subjects() {
                       <div
                         key={act.id}
                         style={{
-                          background: '#1c1e27',
-                          border: '1px solid rgba(255, 255, 255, 0.07)',
-                          borderLeft: `3px solid ${riskStyle.color}`,
+                          background: '#f8fafc',
+                          border: '1px solid #e2e8f0',
+                          borderLeft: `4px solid ${riskStyle.color}`,
                           borderRadius: '0.5rem',
                           padding: '0.85rem',
+                          boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
                         }}
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                            <span style={{
-                              fontSize: '0.72rem',
-                              fontWeight: 'bold',
-                              padding: '0.15rem 0.45rem',
-                              borderRadius: '999px',
-                              background: riskStyle.bg,
-                              color: riskStyle.color,
-                            }}>
-                              {act.riskLevel}
-                            </span>
-                            <span style={{ fontSize: '0.75rem', color: 'var(--text-main)', background: 'rgba(255,255,255,0.06)', padding: '0.15rem 0.45rem', borderRadius: '0.25rem' }}>
-                              {act.category}
-                            </span>
-                          </div>
+                          <span style={{
+                            fontSize: '0.72rem',
+                            fontWeight: 'bold',
+                            padding: '0.15rem 0.45rem',
+                            borderRadius: '999px',
+                            background: riskStyle.bg,
+                            color: riskStyle.color,
+                          }}>
+                            {act.riskLevel}
+                          </span>
                           <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{act.date}</span>
                         </div>
-                        <p style={{ fontSize: '0.85rem', margin: '0 0 0.35rem 0', color: '#cbd5e1', lineHeight: 1.4 }}>
+                        <p style={{ fontSize: '0.85rem', margin: 0, color: 'var(--text-main)', lineHeight: 1.5, fontWeight: '500' }}>
                           {act.content}
                         </p>
-                        {act.followUpAction && (
-                          <div style={{ fontSize: '0.78rem', color: '#93c5fd', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                            <AlertTriangle size={12} color="#60a5fa" />
-                            <span>후속: {act.followUpAction}</span>
-                          </div>
-                        )}
                       </div>
                     );
                   })}
@@ -397,8 +454,8 @@ export default function Subjects() {
                       key={c.id}
                       style={{
                         padding: '0.85rem',
-                        background: '#1a1c24',
-                        border: '1px solid rgba(255, 255, 255, 0.06)',
+                        background: '#f8fafc',
+                        border: '1px solid #e2e8f0',
                         borderRadius: '0.5rem',
                         marginBottom: '0.6rem',
                         fontSize: '0.88rem',
@@ -417,7 +474,7 @@ export default function Subjects() {
                     </div>
                   ))
                 ) : (
-                  <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0, padding: '0.85rem', textAlign: 'center', background: '#1a1c24', borderRadius: '0.5rem' }}>
+                  <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0, padding: '0.85rem', textAlign: 'center', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '0.5rem' }}>
                     과거 징계 및 처분 이력이 없습니다.
                   </p>
                 )}
@@ -453,7 +510,7 @@ export default function Subjects() {
                     </div>
                   ))
                 ) : (
-                  <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0, padding: '0.85rem', textAlign: 'center', background: '#1a1c24', borderRadius: '0.5rem' }}>
+                  <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0, padding: '0.85rem', textAlign: 'center', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '0.5rem' }}>
                     현재 진행 중인 혐의 사건이 없습니다.
                   </p>
                 )}
@@ -471,22 +528,22 @@ export default function Subjects() {
                       onClick={() => navigate(`/cases/${c.id}`)}
                       style={{
                         padding: '0.85rem',
-                        background: '#1a1c24',
-                        border: '1px solid rgba(255, 255, 255, 0.06)',
+                        background: '#f8fafc',
+                        border: '1px solid #e2e8f0',
                         borderRadius: '0.5rem',
                         marginBottom: '0.6rem',
                         fontSize: '0.88rem',
                         cursor: 'pointer',
                       }}
                     >
-                      <div style={{ fontWeight: '600', marginBottom: '0.2rem' }}>{c.caseNumber}</div>
+                      <div style={{ fontWeight: '600', marginBottom: '0.2rem', color: 'var(--text-main)' }}>{c.caseNumber}</div>
                       <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
                         사건 주요 참고인으로 등재되어 조사 협조 내역이 있습니다.
                       </div>
                     </div>
                   ))
                 ) : (
-                  <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0, padding: '0.85rem', textAlign: 'center', background: '#1a1c24', borderRadius: '0.5rem' }}>
+                  <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0, padding: '0.85rem', textAlign: 'center', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '0.5rem' }}>
                     참고인으로 등재된 타 사건 기록이 없습니다.
                   </p>
                 )}
@@ -520,10 +577,10 @@ export default function Subjects() {
             width: '100%',
             maxWidth: '850px',
             maxHeight: '85vh',
-            background: '#22252d',
-            border: '1px solid rgba(255, 255, 255, 0.12)',
+            background: '#ffffff',
+            border: '1px solid #cbd5e1',
             borderRadius: '1rem',
-            boxShadow: '0 20px 50px rgba(0, 0, 0, 0.6)',
+            boxShadow: '0 20px 50px rgba(0, 0, 0, 0.15)',
             display: 'flex',
             flexDirection: 'column',
             overflow: 'hidden',
@@ -531,15 +588,15 @@ export default function Subjects() {
             {/* 모달 상단 헤더 */}
             <div style={{
               padding: '1.25rem 1.5rem',
-              borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+              borderBottom: '1px solid #e2e8f0',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              background: '#1a1c23',
+              background: '#ffffff',
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
                 <Network size={22} color="var(--primary)" />
-                <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#f1f5f9' }}>조직도 기반 대상자 선택</h3>
+                <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#0f172a' }}>조직도 기반 대상자 선택</h3>
               </div>
               <button
                 type="button"
@@ -562,15 +619,15 @@ export default function Subjects() {
               {/* 좌측: 부서/기관 목록 */}
               <div style={{
                 width: '260px',
-                borderRight: '1px solid rgba(255, 255, 255, 0.08)',
-                background: '#1e2129',
+                borderRight: '1px solid #e2e8f0',
+                background: '#f8fafc',
                 padding: '1rem',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '0.35rem',
                 overflowY: 'auto',
               }}>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.5rem', fontWeight: 'bold' }}>
+                <div style={{ fontSize: '0.75rem', color: '#475569', marginBottom: '0.5rem', fontWeight: 'bold' }}>
                   소속 기관 / 부서 그룹
                 </div>
                 {deptGroups.map(dept => {
@@ -588,14 +645,15 @@ export default function Subjects() {
                         padding: '0.6rem 0.85rem',
                         borderRadius: '0.4rem',
                         border: 'none',
-                        background: isSelected ? 'var(--primary)' : 'transparent',
-                        color: isSelected ? 'white' : '#cbd5e1',
+                        background: isSelected ? '#eff6ff' : 'transparent',
+                        color: isSelected ? 'var(--primary)' : '#334155',
                         cursor: 'pointer',
                         textAlign: 'left',
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
                         fontSize: '0.85rem',
+                        fontWeight: isSelected ? '700' : '500',
                         transition: 'all 0.15s ease',
                       }}
                     >
@@ -607,7 +665,9 @@ export default function Subjects() {
                         fontSize: '0.75rem',
                         padding: '0.1rem 0.45rem',
                         borderRadius: '999px',
-                        background: isSelected ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.06)',
+                        background: isSelected ? '#dbeafe' : '#e2e8f0',
+                        color: isSelected ? '#1e40af' : '#475569',
+                        fontWeight: '600',
                       }}>
                         {count}명
                       </span>
@@ -617,7 +677,7 @@ export default function Subjects() {
               </div>
 
               {/* 우측: 해당 부서 인원 목록 */}
-              <div style={{ flex: 1, padding: '1.25rem', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+              <div style={{ flex: 1, padding: '1.25rem', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: '#ffffff' }}>
                 <div style={{ marginBottom: '1rem', display: 'flex', gap: '0.5rem' }}>
                   <input
                     type="text"
@@ -627,10 +687,10 @@ export default function Subjects() {
                     style={{
                       flex: 1,
                       padding: '0.55rem 0.85rem',
-                      background: 'rgba(0,0,0,0.3)',
-                      border: '1px solid rgba(255,255,255,0.1)',
+                      background: '#ffffff',
+                      border: '1px solid #cbd5e1',
                       borderRadius: '0.4rem',
-                      color: 'white',
+                      color: '#0f172a',
                       fontSize: '0.85rem',
                     }}
                   />
@@ -648,7 +708,7 @@ export default function Subjects() {
 
                 <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                   {orgFilteredSubjects.length === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+                    <div style={{ textAlign: 'center', padding: '3rem', color: '#64748b', fontSize: '0.9rem' }}>
                       선택된 부서에 인원이 없거나 검색 조건과 일치하지 않습니다.
                     </div>
                   ) : (
@@ -661,8 +721,8 @@ export default function Subjects() {
                         }}
                         style={{
                           padding: '0.85rem 1rem',
-                          background: '#191b22',
-                          border: '1px solid rgba(255,255,255,0.06)',
+                          background: '#f8fafc',
+                          border: '1px solid #e2e8f0',
                           borderRadius: '0.5rem',
                           cursor: 'pointer',
                           display: 'flex',
@@ -672,11 +732,11 @@ export default function Subjects() {
                         }}
                         onMouseEnter={e => {
                           e.currentTarget.style.borderColor = 'var(--primary)';
-                          e.currentTarget.style.background = 'rgba(59, 130, 246, 0.1)';
+                          e.currentTarget.style.background = '#eff6ff';
                         }}
                         onMouseLeave={e => {
-                          e.currentTarget.style.borderColor = 'rgba(255,255,255,0.06)';
-                          e.currentTarget.style.background = '#191b22';
+                          e.currentTarget.style.borderColor = '#e2e8f0';
+                          e.currentTarget.style.background = '#f8fafc';
                         }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
@@ -684,7 +744,7 @@ export default function Subjects() {
                             width: '32px',
                             height: '32px',
                             borderRadius: '50%',
-                            background: 'rgba(59, 130, 246, 0.2)',
+                            background: '#e2e8f0',
                             color: 'var(--primary)',
                             display: 'flex',
                             alignItems: 'center',
@@ -695,16 +755,16 @@ export default function Subjects() {
                             {sub.name.slice(0, 1)}
                           </span>
                           <div>
-                            <div style={{ fontWeight: '600', color: 'white' }}>
-                              {sub.name} <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>({sub.rank})</span>
+                            <div style={{ fontWeight: '600', color: '#0f172a' }}>
+                              {sub.name} <span style={{ fontSize: '0.8rem', color: '#475569' }}>({sub.rank})</span>
                             </div>
-                            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                            <div style={{ fontSize: '0.78rem', color: '#475569' }}>
                               {sub.affiliation} · {sub.militaryId}
                             </div>
                           </div>
                         </div>
 
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--primary)', fontSize: '0.82rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--primary)', fontSize: '0.82rem', fontWeight: '600' }}>
                           선택하기 <ChevronRight size={14} />
                         </div>
                       </div>
@@ -733,6 +793,140 @@ export default function Subjects() {
               </button>
             </div>
 
+          </div>
+        </div>
+      )}
+
+      {/* ======================= 신규 대상자 직접 등록 모달 ======================= */}
+      {isAddModalOpen && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          background: 'rgba(0, 0, 0, 0.75)',
+          backdropFilter: 'blur(6px)',
+          zIndex: 9999,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '1.5rem',
+        }}>
+          <div style={{
+            width: '100%',
+            maxWidth: '520px',
+            background: '#22252d',
+            border: '1px solid rgba(255, 255, 255, 0.12)',
+            borderRadius: '1rem',
+            boxShadow: '0 20px 50px rgba(0, 0, 0, 0.6)',
+            overflow: 'hidden',
+          }}>
+            {/* 모달 상단 헤더 */}
+            <div style={{
+              padding: '1.25rem 1.5rem',
+              borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              background: '#1c1e25',
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <UserPlus size={22} color="#60a5fa" />
+                <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 'bold' }}>신규 대상자 등록</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAddModalOpen(false)}
+                style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex' }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* 등록 입력 폼 */}
+            <form onSubmit={handleAddSubjectSubmit} style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div>
+                <label style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.35rem' }}>성명 *</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  style={{ margin: 0 }}
+                  placeholder="예: 홍길동"
+                  value={newSubName}
+                  onChange={e => setNewSubName(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                <div>
+                  <label style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.35rem' }}>군번/사번 *</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    style={{ margin: 0 }}
+                    placeholder="예: 2018-12345"
+                    value={newSubMilitaryId}
+                    onChange={e => setNewSubMilitaryId(e.target.value)}
+                    required
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.35rem' }}>직급/계급 *</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    style={{ margin: 0 }}
+                    placeholder="예: 중령, 서기관"
+                    value={newSubRank}
+                    onChange={e => setNewSubRank(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.35rem' }}>소속 부서 / 대상 기관 *</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  style={{ margin: 0 }}
+                  placeholder="예: 국방부 기획조정실, 계룡대 군수과"
+                  value={newSubAffiliation}
+                  onChange={e => setNewSubAffiliation(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div>
+                <label style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.35rem' }}>대상자 구분</label>
+                <select
+                  className="form-input"
+                  style={{ margin: 0 }}
+                  value={newSubType}
+                  onChange={e => setNewSubType(e.target.value as any)}
+                >
+                  <option value="PRIMARY">주 혐의 대상자 (조사 대상자)</option>
+                  <option value="REFERENCE">참고인 및 관련 인원</option>
+                </select>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.75rem' }}>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => setIsAddModalOpen(false)}
+                >
+                  취소
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+                >
+                  <UserPlus size={16} />
+                  대상자 등록 완료
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

@@ -2,19 +2,26 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { loadDb, saveCases, addAuditLog, CASE_STATUS_LABELS } from '../mockDb';
 import type { Case, Subject, PrelimPlan, CaseStatus } from '../mockDb';
-import { ArrowLeft, Upload, Lock, Key, ShieldCheck } from 'lucide-react';
+import {
+  ArrowLeft,
+  Upload,
+  Lock,
+  ShieldCheck,
+  FileText,
+  Edit3,
+  X,
+  Check,
+} from 'lucide-react';
 
+// 감찰조사 진행관리의 6단계 체계와 1:1 완벽 일치
 const TABS = [
-  '사건 등록',
   '조사 계획',
   '본조사(증거/출석)',
   '조사 결과',
   '처분심의',
   '재심의 신청',
   '재심의 결과',
-  '종결사건 결과',
 ];
-const STATUS_ORDER: CaseStatus[] = ['INTAKE', 'PRELIMINARY', 'MAIN', 'REPORTING', 'DISPOSITION', 'ARCHIVED'];
 
 export default function CaseDetail() {
   const { id } = useParams();
@@ -22,10 +29,9 @@ export default function CaseDetail() {
   const [caseData, setCaseData] = useState<Case | null>(null);
   const [subject, setSubject] = useState<Subject | null>(null);
   const [allArchivedCases, setAllArchivedCases] = useState<Case[]>([]);
-  const [allSubjects, setAllSubjects] = useState<Subject[]>([]);
   const [activeTab, setActiveTab] = useState(0);
 
-  // States for sub-forms
+  // 하위 서식 상태
   const [newLog, setNewLog] = useState('');
   const [planDraft, setPlanDraft] = useState<Partial<PrelimPlan>>({});
   
@@ -37,7 +43,13 @@ export default function CaseDetail() {
   const [evSubmitter, setEvSubmitter] = useState('');
 
   const [qnaText, setQnaText] = useState('');
-  
+  const [qnaAttendees, setQnaAttendees] = useState('');
+
+  // 관련자 직접 변경 모달 상태 (직무감찰용)
+  const [isTargetModalOpen, setIsTargetModalOpen] = useState(false);
+  const [targetOption, setTargetOption] = useState<'NONE' | 'CUSTOM'>('NONE');
+  const [customTargetText, setCustomTargetText] = useState('');
+
   useEffect(() => {
     refreshData();
   }, [id]);
@@ -46,26 +58,55 @@ export default function CaseDetail() {
     const db = loadDb();
     const c = db.cases.find(c => c.id === id);
     setAllArchivedCases(db.cases.filter(item => item.status === 'ARCHIVED'));
-    setAllSubjects(db.subjects);
     if (c) {
       setCaseData(c);
-      setSubject(db.subjects.find(s => s.id === c.subjectId) || null);
+      const foundSub = db.subjects.find(s => s.id === c.subjectId) || null;
+      setSubject(foundSub);
+      
+      // 6단계 탭 매핑
       if (c.status === 'ARCHIVED') {
         if (c.appealStatus === 'REQUESTED') {
-          setActiveTab(5);
+          setActiveTab(4); // 5단계 재심의 신청
         } else if (c.appealStatus === 'RESOLVED') {
-          setActiveTab(6);
+          setActiveTab(5); // 6단계 재심의 결과
         } else {
-          setActiveTab(7);
+          setActiveTab(3); // 4단계 처분심의
         }
+      } else if (c.status === 'MAIN') {
+        setActiveTab(1); // 2단계 본조사
+      } else if (c.status === 'REPORTING') {
+        setActiveTab(2); // 3단계 조사 결과
+      } else if (c.status === 'DISPOSITION') {
+        setActiveTab(3); // 4단계 처분심의
       } else {
-        const order = ['INTAKE', 'PRELIMINARY', 'MAIN', 'REPORTING', 'DISPOSITION'];
-        const idx = order.indexOf(c.status);
-        setActiveTab(idx >= 0 ? idx : 0);
+        setActiveTab(0); // 1단계 조사 계획 (INTAKE 및 PRELIMINARY)
       }
-      if (c.preliminaryPlan) setPlanDraft(c.preliminaryPlan);
+
+      if (c.preliminaryPlan) {
+        setPlanDraft(c.preliminaryPlan);
+      } else {
+        const isTask = c.inspectionType === '직무감찰';
+        const initialTarget = isTask
+          ? (c.hasTargetPersons === false
+              ? `${c.targetDepartment || c.departmentCode} 부서 및 소속 실무자 전원 (업무 실태 점검)`
+              : (c.targetPersonNames || `${foundSub?.name || ''} 및 관련 실무자`))
+          : `${foundSub?.name || '피조사자'}(${foundSub?.militaryId || ''}) 및 관련 부서 업무 담당자`;
+        setPlanDraft({
+          purpose: `${c.violationType} 관련 사실관계 및 규정 위반 여부 조사`,
+          target: initialTarget,
+          period: '2026-10-01 ~ 2026-10-25',
+          personnel: '주무관 김감찰, 조사관 이수사',
+          expected: '관련 행정 문서 및 장부 대조, 출석 문답서를 통한 사실관계 확인',
+        });
+      }
+
+      // 문답서 기본 참석자
+      const isTask = c.inspectionType === '직무감찰';
+      setQnaAttendees(isTask
+        ? (c.targetPersonNames ? `주무조사관, ${c.targetPersonNames}` : '주무조사관, 해당 부서 실무자')
+        : `주무조사관, 피조사자(${foundSub?.name || ''})`);
     }
-  }
+  };
 
   const updateCase = (updatedFields: Partial<Case>, logAction: string) => {
     if (!caseData) return;
@@ -76,145 +117,256 @@ export default function CaseDetail() {
     setCaseData(updated);
   };
 
-  const changeStatus = (newStatus: CaseStatus, route: string = '') => {
+  const changeStatus = (newStatus: CaseStatus, targetTab?: number) => {
     if (!caseData) return;
-    updateCase({ status: newStatus }, `상태 변경: ${caseData.status} -> ${newStatus} ${route}`);
-    setActiveTab(STATUS_ORDER.indexOf(newStatus));
+    updateCase({ status: newStatus }, `진행 단계 변경: ${caseData.status} -> ${newStatus}`);
+    if (targetTab !== undefined) {
+      setActiveTab(targetTab);
+    }
     if (newStatus === 'ARCHIVED') {
-      alert('사건이 완전 종결 및 처분완료 처리되어 읽기 전용으로 잠금 전환되었습니다.');
+      alert('사건 처분이 최종 확정 및 종결 처리되어 안전하게 보존되었습니다.');
       navigate('/cases');
     }
-  }
+  };
 
-  // Phase 2 Handlers
+  // 1단계 조사 계획 핸들러
   const savePlan = () => {
     updateCase({ preliminaryPlan: { ...planDraft } as PrelimPlan }, '조사 계획서 저장');
     alert('조사 계획서가 성공적으로 저장되었습니다.');
   };
+
   const handleOrderDocUpload = (file: File) => {
     const updatedPlan = {
       ...(caseData?.preliminaryPlan || planDraft),
-      orderDocument: `[첨부됨] ${file.name}`
+      orderDocument: `[첨부 완료] ${file.name}`
     } as PrelimPlan;
     setPlanDraft(updatedPlan);
     updateCase({ preliminaryPlan: updatedPlan }, `조사 명령서 첨부: ${file.name}`);
+    alert(`조사 명령서 파일(${file.name})이 정상적으로 첨부 등록되었습니다.`);
   };
+
   const addPrelimLog = () => {
-    if(!newLog) return;
+    if (!newLog) return;
     const log = { id: Date.now().toString(), date: new Date().toLocaleString(), content: newLog };
     updateCase({ preliminaryLogs: [...(caseData?.preliminaryLogs || []), log] }, '기초 정보 수집 일지 추가');
     setNewLog('');
   };
 
-  // Phase 3 Handlers
+  // 2단계 본조사 핸들러
   const addSummons = () => {
-    if(!summonsName || !summonsDate) return;
+    if (!summonsName || !summonsDate) return;
     const s = { id: Date.now().toString(), personName: summonsName, date: summonsDate, noShowCount: 0, status: 'SCHEDULED' as any };
     updateCase({ summons: [...(caseData?.summons || []), s] }, '출석 요구서 캘린더 등록');
     setSummonsName(''); setSummonsDate('');
-  }
+  };
+
   const addInterrogation = () => {
-    if(!qnaText) return;
-    const i = { id: Date.now().toString(), type: '문답서', date: new Date().toLocaleString(), attendees: '주무조사관, 피조사자', content: qnaText };
+    if (!qnaText) return;
+    const i = {
+      id: Date.now().toString(),
+      type: '문답서',
+      date: new Date().toLocaleString(),
+      attendees: qnaAttendees || '주무조사관, 피조사자',
+      content: qnaText
+    };
     updateCase({ interrogations: [...(caseData?.interrogations || []), i] }, '문답서(조서) 작성');
     setQnaText('');
-  }
-  const addEvidence = () => {
-    if(!evName || !evSubmitter) return;
-    const count = (caseData?.evidence?.length || 0) + 1;
-    const hash = Array.from({length:64}, () => Math.floor(Math.random()*16).toString(16)).join(''); // Fake SHA256
-    const e = { id: Date.now().toString(), evNumber: `EV-${caseData?.caseNumber}-${count}`, type: evType, summary: evName, submitter: evSubmitter, date: new Date().toLocaleString(), hash };
-    updateCase({ evidence: [...(caseData?.evidence || []), e] }, `디지털 증거물 추가 (해시: ${hash.substring(0,8)}...)`);
-    setEvName(''); setEvSubmitter('');
-  }
+  };
 
-  if (!caseData || !subject) return <div>Loading...</div>;
+  const addEvidence = () => {
+    if (!evName || !evSubmitter) return;
+    const count = (caseData?.evidence?.length || 0) + 1;
+    const hash = Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+    const e = { id: Date.now().toString(), evNumber: `EV-${caseData?.caseNumber}-${count}`, type: evType, summary: evName, submitter: evSubmitter, date: new Date().toLocaleString(), hash };
+    updateCase({ evidence: [...(caseData?.evidence || []), e] }, `디지털 증거물 추가 (해시: ${hash.substring(0, 8)}...)`);
+    setEvName(''); setEvSubmitter('');
+  };
+
+  // 관련자 직접 설정 저장 핸들러
+  const handleSaveCustomTarget = () => {
+    if (targetOption === 'NONE') {
+      updateCase({
+        hasTargetPersons: false,
+        targetPersonNames: '대상자 없음 (부서·기관 업무 중심 직무감찰)',
+      }, '관련자 설정 변경: 대상자 없음');
+      setPlanDraft(prev => ({
+        ...prev,
+        target: `${caseData?.targetDepartment || caseData?.departmentCode} 부서 및 소속 실무자 전원 (업무 실태 점검)`
+      }));
+    } else {
+      if (!customTargetText.trim()) {
+        alert('관련 대상자 성명 또는 인적사항을 입력해주세요.');
+        return;
+      }
+      updateCase({
+        hasTargetPersons: true,
+        targetPersonNames: customTargetText.trim(),
+      }, `관련자 직접 설정: ${customTargetText.trim()}`);
+      setPlanDraft(prev => ({
+        ...prev,
+        target: `${customTargetText.trim()} 및 관련 부서`
+      }));
+    }
+    setIsTargetModalOpen(false);
+  };
+
+  if (!caseData) {
+    return <div style={{ padding: '3rem', textAlign: 'center', color: '#64748b' }}>사건 정보를 불러오는 중입니다...</div>;
+  }
 
   const isArchived = caseData.status === 'ARCHIVED';
+  const isTaskInspection = caseData.inspectionType === '직무감찰';
+
+  // 관련자 표시 텍스트 생성
+  let relatedPersonText = '';
+  if (isTaskInspection) {
+    if (caseData.hasTargetPersons === false) {
+      relatedPersonText = '대상자 없음 (부서·기관 업무 중심 직무감찰)';
+    } else {
+      relatedPersonText = caseData.targetPersonNames || (subject ? `${subject.name} (${subject.rank} · ${subject.affiliation})` : '직접 지정된 관련자');
+    }
+  } else {
+    relatedPersonText = subject
+      ? `${subject.name} (${subject.rank} · ${subject.affiliation} · ${subject.militaryId})`
+      : '관련자 정보 없음';
+  }
 
   return (
-    <div style={{ pointerEvents: isArchived ? 'none' : 'auto', opacity: isArchived ? 0.8 : 1 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '2rem' }}>
-        <button onClick={() => navigate('/cases')} className="btn btn-outline" style={{ pointerEvents: 'auto' }}><ArrowLeft size={20} /></button>
-        <div>
-          <h1 className="page-title" style={{ margin: 0, fontSize: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            {caseData.caseNumber} {isArchived && <Lock color="var(--danger)"/>}
-          </h1>
-          <p className="page-description" style={{ margin: 0 }}>관련자: {subject.name} ({subject.militaryId}) | 상태: {CASE_STATUS_LABELS[caseData.status] || caseData.status}</p>
+    <div style={{ pointerEvents: isArchived ? 'none' : 'auto', opacity: isArchived ? 0.85 : 1 }}>
+      
+      {/* 최상단 네비게이션 및 사건 헤더 */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1.25rem' }}>
+        <button onClick={() => navigate('/cases')} className="btn btn-outline" style={{ pointerEvents: 'auto' }}>
+          <ArrowLeft size={20} />
+        </button>
+        <div style={{ flex: 1 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+            <h1 className="page-title" style={{ margin: 0, fontSize: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#0f172a' }}>
+              {caseData.caseNumber} {isArchived && <Lock color="var(--danger)" size={22} />}
+            </h1>
+            <span style={{
+              padding: '0.2rem 0.6rem',
+              borderRadius: '999px',
+              fontSize: '0.78rem',
+              fontWeight: 'bold',
+              background: isTaskInspection ? '#f5f3ff' : '#eff6ff',
+              color: isTaskInspection ? '#8b5cf6' : 'var(--primary)',
+              border: `1px solid ${isTaskInspection ? '#8b5cf6' : 'var(--primary)'}44`
+            }}>
+              {isTaskInspection ? '직무감찰' : '대인감찰'}
+            </span>
+            <span className={`badge ${caseData.status}`}>
+              {CASE_STATUS_LABELS[caseData.status] || caseData.status}
+            </span>
+          </div>
+
+          {/* 관련자 정보 표시 및 직무감찰 직접입력/수정 버튼 */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: '0.35rem', flexWrap: 'wrap' }}>
+            <p className="page-description" style={{ margin: 0, fontSize: '0.88rem', color: '#334155' }}>
+              {isTaskInspection ? (
+                <>
+                  대상 기관/부서: <strong style={{ color: '#0f172a' }}>{caseData.targetDepartment || caseData.departmentCode}</strong>
+                  {caseData.targetTask && <> │ 점검 분야: <strong>{caseData.targetTask}</strong></>}
+                  {' '}│ 관련자: <strong style={{ color: caseData.hasTargetPersons === false ? '#64748b' : '#0f172a' }}>{relatedPersonText}</strong>
+                </>
+              ) : (
+                <>
+                  관련자(피조사자): <strong style={{ color: '#0f172a' }}>{relatedPersonText}</strong>
+                </>
+              )}
+              {' '}│ 비위유형: <strong style={{ color: 'var(--warning)' }}>{caseData.violationType}</strong>
+            </p>
+
+            {/* 직무감찰일 때 관련자 직접 변경 버튼 */}
+            {isTaskInspection && !isArchived && (
+              <button
+                type="button"
+                className="btn btn-outline"
+                style={{
+                  padding: '0.2rem 0.55rem',
+                  fontSize: '0.75rem',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.25rem',
+                  color: '#8b5cf6',
+                  borderColor: '#8b5cf6',
+                  background: '#ffffff',
+                  pointerEvents: 'auto',
+                }}
+                onClick={() => {
+                  setTargetOption(caseData.hasTargetPersons === false ? 'NONE' : 'CUSTOM');
+                  setCustomTargetText(caseData.targetPersonNames || subject?.name || '');
+                  setIsTargetModalOpen(true);
+                }}
+              >
+                <Edit3 size={13} />
+                관련자 변경 / 직접입력
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.5rem', borderBottom: '1px solid var(--surface-border)' }}>
-        {TABS.map((tab, idx) => (
-          <button key={tab} onClick={() => setActiveTab(idx)} style={{ background: 'transparent', border: 'none', color: activeTab === idx ? 'var(--primary)' : 'var(--text-muted)', fontWeight: activeTab === idx ? 'bold' : 'normal', fontSize: '1.1rem', cursor: 'pointer', paddingBottom: '0.5rem', borderBottom: activeTab === idx ? '2px solid var(--primary)' : 'none' }}>
-            {idx + 1}. {tab}
-          </button>
-        ))}
+      {/* 상시 사건 기초 인지정보 요약 카드 */}
+      <div className="card" style={{ marginBottom: '1.25rem', padding: '1rem 1.25rem', background: '#ffffff', border: '1px solid #e2e8f0' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+          <div style={{ fontSize: '0.85rem', fontWeight: 'bold', color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            <FileText size={16} /> 사건 인지 기본 정보
+          </div>
+          <span style={{ fontSize: '0.78rem', color: '#475569' }}>
+            발생/인지 일자: {caseData.incidentDate} │ 인지 경로: {caseData.intakeRoute}
+          </span>
+        </div>
+        <div style={{ fontSize: '0.85rem', color: '#0f172a', lineHeight: 1.4, background: '#f8fafc', border: '1px solid #e2e8f0', padding: '0.65rem 0.85rem', borderRadius: '0.4rem' }}>
+          <span style={{ color: '#475569', fontWeight: 'bold', marginRight: '0.5rem' }}>
+            {isTaskInspection ? '[직무감찰 착수 배경 및 점검 쟁점]' : '[비위 사실 요지]'}
+          </span>
+          {caseData.summary}
+        </div>
       </div>
 
-      <div className="card" style={{ minHeight: '600px' }}>
-        {/* TAB 1 */}
+      {/* 6단계 워크플로우 탭 바 (1.조사계획 ~ 6.재심의결과) */}
+      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem', borderBottom: '1px solid var(--surface-border)', overflowX: 'auto', paddingBottom: '0.25rem' }}>
+        {TABS.map((tab, idx) => {
+          const isSelected = activeTab === idx;
+          return (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(idx)}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: isSelected ? 'var(--primary)' : '#475569',
+                fontWeight: isSelected ? 'bold' : 'normal',
+                fontSize: '0.95rem',
+                cursor: 'pointer',
+                padding: '0.6rem 0.9rem',
+                borderBottom: isSelected ? '3px solid var(--primary)' : '3px solid transparent',
+                whiteSpace: 'nowrap',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              {idx + 1}. {tab}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="card" style={{ minHeight: '550px' }}>
+        
+        {/* ===================== 1. 조사 계획 (1단계) ===================== */}
         {activeTab === 0 && (
           <div className="animate-fade-in">
-            <h2 className="card-title">1단계: 사건 등록 상세 (인지 보고서)</h2>
-            <div className="grid-2">
-              <div className="inner-card">
-                <p><strong>사건번호:</strong> {caseData.caseNumber}</p>
-                <p><strong>관련자(대상자):</strong> {subject.name} ({subject.militaryId})</p>
-                <p><strong>소속/직급:</strong> {subject.affiliation} / {subject.rank}</p>
-              </div>
-              <div className="inner-card">
-                <p><strong>비위 유형:</strong> {caseData.violationType}</p>
-                <p><strong>인지 경로:</strong> {caseData.intakeRoute}</p>
-                <p><strong>발생 일자:</strong> {caseData.incidentDate}</p>
-              </div>
-            </div>
-            <div className="inner-card" style={{ marginTop: '1rem' }}>
-              <p><strong>비위사실 요지 및 인지 경위:</strong></p>
-              <pre style={{ whiteSpace: 'pre-wrap', marginTop: '0.5rem', fontFamily: 'inherit' }}>{caseData.summary}</pre>
-            </div>
-            {caseData.status === 'INTAKE' && (
-              <div style={{ marginTop: '2rem', textAlign: 'right' }}>
-                <button className="btn btn-primary" onClick={() => changeStatus('PRELIMINARY')}>2단계(조사 계획) 수립으로 전환</button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* TAB 2 : 조사 계획 */}
-        {activeTab === 1 && (
-          <div className="animate-fade-in">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-              <h2 className="card-title" style={{ margin: 0 }}>2단계: 조사 계획 수립 및 조사 명령서</h2>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                인지 보고서의 혐의점을 기반으로 조사 범위와 일정을 편성하고, 지휘관 조사 명령서를 등록합니다.
-              </span>
-            </div>
-
-            {/* 1단계 인지 기초 정보 연동 요약 카드 */}
-            <div style={{
-              background: '#1a1c24',
-              border: '1px solid rgba(59, 130, 246, 0.25)',
-              borderRadius: '0.75rem',
-              padding: '1.25rem',
-              marginBottom: '1.5rem',
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem', color: '#60a5fa', fontWeight: 'bold', fontSize: '0.95rem' }}>
-                <span>📋 1단계 인지 기초정보 연동 내역</span>
-                <span style={{ fontSize: '0.75rem', padding: '0.15rem 0.5rem', borderRadius: '0.25rem', background: 'rgba(59, 130, 246, 0.15)' }}>자동 참조</span>
-              </div>
-              <div className="grid-3" style={{ fontSize: '0.88rem', marginBottom: '0.75rem' }}>
-                <div><span style={{ color: 'var(--text-muted)' }}>사건번호:</span> <strong style={{ color: 'white' }}>{caseData.caseNumber}</strong></div>
-                <div><span style={{ color: 'var(--text-muted)' }}>피조사자:</span> <strong style={{ color: 'white' }}>{subject.name}</strong> ({subject.rank} · {subject.affiliation})</div>
-                <div><span style={{ color: 'var(--text-muted)' }}>비위유형:</span> <strong style={{ color: 'var(--warning)' }}>{caseData.violationType}</strong></div>
-              </div>
-              <div style={{ background: 'rgba(0,0,0,0.3)', padding: '0.75rem', borderRadius: '0.5rem', fontSize: '0.85rem' }}>
-                <span style={{ color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem', fontWeight: '600' }}>[인지 비위사실 요지 및 단초]</span>
-                <p style={{ margin: 0, color: '#e2e8f0', lineHeight: 1.5 }}>{caseData.summary}</p>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+              <div>
+                <h2 className="card-title" style={{ margin: 0 }}>1단계: 조사 계획 수립 및 조사 명령서</h2>
+                <p style={{ margin: '0.2rem 0 0', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                  인지된 혐의점을 기반으로 조사 목적, 일정 및 조사관을 편성하고 지휘관 조사 명령서를 등록합니다.
+                </p>
               </div>
             </div>
 
-            <div className="grid-2">
+            <div className="grid-2" style={{ gap: '1.25rem' }}>
               {/* 좌측: 조사 계획서 상세 작성 */}
               <div className="inner-card">
                 <h3 style={{ color: '#60a5fa', marginBottom: '1rem', fontSize: '1rem' }}>조사 계획서 작성</h3>
@@ -222,7 +374,7 @@ export default function CaseDetail() {
                 <div style={{ marginBottom: '0.75rem' }}>
                   <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>조사 목적 및 배경 *</label>
                   <input
-                    placeholder="예: 비위 제보 사실관계 확인 및 규정 위반 여부 조사"
+                    placeholder="예: 비위 제보 사실관계 규명 및 규정 위반 여부 조사"
                     className="form-input"
                     value={planDraft.purpose || `${caseData.violationType} 혐의 관련 사실관계 규명`}
                     onChange={e => setPlanDraft({ ...planDraft, purpose: e.target.value })}
@@ -230,11 +382,25 @@ export default function CaseDetail() {
                 </div>
 
                 <div style={{ marginBottom: '0.75rem' }}>
-                  <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>조사 대상 및 범위 *</label>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.25rem' }}>
+                    <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0 }}>조사 대상 및 범위 *</label>
+                    {isTaskInspection && !isArchived && (
+                      <div style={{ display: 'flex', gap: '0.35rem' }}>
+                        <button
+                          type="button"
+                          className="btn btn-outline"
+                          style={{ padding: '0.15rem 0.45rem', fontSize: '0.72rem' }}
+                          onClick={() => setPlanDraft({ ...planDraft, target: `${caseData.targetDepartment || caseData.departmentCode} 부서 업무 전반 및 소속 실무자 (대상자 없음)` })}
+                        >
+                          대상자 없음 적용
+                        </button>
+                      </div>
+                    )}
+                  </div>
                   <input
-                    placeholder="조사 대상자 및 관련자"
+                    placeholder="조사 대상자 및 관련자 (직접 입력 가능)"
                     className="form-input"
-                    value={planDraft.target || `${subject.name}(${subject.militaryId}) 및 관련 부서 업무 담당자`}
+                    value={planDraft.target || ''}
                     onChange={e => setPlanDraft({ ...planDraft, target: e.target.value })}
                   />
                 </div>
@@ -250,474 +416,502 @@ export default function CaseDetail() {
                     />
                   </div>
                   <div>
-                    <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>조사관 편성 *</label>
+                    <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>담당 조사관 편성 *</label>
                     <input
-                      placeholder="주무/보조 조사관"
+                      placeholder="예: 주무관 김감찰, 조사관 이수사"
                       className="form-input"
-                      value={planDraft.personnel || '주무: A01 감찰관, 보조: B02 조사관'}
+                      value={planDraft.personnel || '주무관 김감찰, 조사관 이수사'}
                       onChange={e => setPlanDraft({ ...planDraft, personnel: e.target.value })}
                     />
                   </div>
                 </div>
 
                 <div style={{ marginBottom: '1rem' }}>
-                  <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>중점 조사 착안 사항</label>
-                  <input
-                    placeholder="예: 업무 결재선 확인, 관련자 금융거래 추적, PC 자료 포렌식"
+                  <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>중점 확인 사항 및 예상 쟁점</label>
+                  <textarea
+                    placeholder="디지털 증거 확보, 참고인 진술 대조, 규정 위반 양정 검토 등 기술"
                     className="form-input"
-                    value={planDraft.expected || '관련 공문 결재 이력 검토 및 제보자 진술 대조 확인'}
+                    rows={2}
+                    style={{ resize: 'vertical' }}
+                    value={planDraft.expected || '관련 회계 장부 대조 및 출석 문답서를 통한 사실관계 확인'}
                     onChange={e => setPlanDraft({ ...planDraft, expected: e.target.value })}
                   />
                 </div>
-                
-                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                  <button className="btn btn-primary" onClick={savePlan}>조사 계획서 저장</button>
+
+                {/* 조사 명령서 첨부 파일 업로드 란 */}
+                <div style={{
+                  background: 'rgba(59, 130, 246, 0.08)',
+                  border: '1px dashed rgba(59, 130, 246, 0.4)',
+                  borderRadius: '0.5rem',
+                  padding: '1rem',
+                  marginBottom: '1rem',
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                    <label style={{ fontSize: '0.82rem', fontWeight: 'bold', color: '#60a5fa', margin: 0, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                      <Upload size={15} /> 지휘관 조사 명령서 첨부 파일
+                    </label>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>공문/전자문서(PDF, HWP 등)</span>
+                  </div>
+                  <input
+                    type="file"
+                    id="order-doc-input"
+                    style={{ display: 'none' }}
+                    onChange={e => {
+                      if (e.target.files && e.target.files[0]) {
+                        handleOrderDocUpload(e.target.files[0]);
+                      }
+                    }}
+                  />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      style={{ fontSize: '0.8rem', padding: '0.4rem 0.8rem' }}
+                      onClick={() => document.getElementById('order-doc-input')?.click()}
+                    >
+                      조사 명령서 파일 선택...
+                    </button>
+                    <span style={{ fontSize: '0.82rem', color: (caseData.preliminaryPlan?.orderDocument || planDraft.orderDocument) ? 'var(--success)' : 'var(--text-muted)' }}>
+                      {(caseData.preliminaryPlan?.orderDocument || planDraft.orderDocument) || '등록된 조사 명령서 파일이 없습니다.'}
+                    </span>
+                  </div>
+                </div>
+
+                <div style={{ textAlign: 'right' }}>
+                  <button className="btn btn-outline" onClick={savePlan} style={{ fontSize: '0.85rem' }}>
+                    조사 계획서 저장
+                  </button>
                 </div>
               </div>
 
-              {/* 우측: 조사 명령서 첨부 및 기초 자료 수집 일지 */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                {/* [신규] 조사 명령서 업로드 란 */}
-                <div className="inner-card" style={{ border: '1px solid rgba(139, 92, 246, 0.3)' }}>
-                  <h3 style={{ color: '#c084fc', marginBottom: '0.75rem', fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                    <Upload size={17} /> 지휘관 조사 명령서 첨부
-                  </h3>
-                  <label
-                    style={{
-                      display: 'block',
-                      cursor: 'pointer',
-                      border: '2px dashed var(--surface-border)',
-                      borderRadius: '0.65rem',
-                      padding: '1.25rem',
-                      textAlign: 'center',
-                      color: 'var(--text-muted)',
-                      transition: 'border-color 0.2s',
-                      background: 'rgba(0,0,0,0.15)'
-                    }}
-                    onDragOver={e => { e.preventDefault(); (e.currentTarget as HTMLElement).style.borderColor = 'var(--primary)'; }}
-                    onDragLeave={e => { (e.currentTarget as HTMLElement).style.borderColor = 'var(--surface-border)'; }}
-                    onDrop={e => {
-                      e.preventDefault();
-                      (e.currentTarget as HTMLElement).style.borderColor = 'var(--surface-border)';
-                      const f = e.dataTransfer.files[0];
-                      if (f) handleOrderDocUpload(f);
-                    }}
-                  >
-                    <input
-                      type="file"
-                      accept=".hwp,.pdf,.doc,.docx"
-                      style={{ display: 'none' }}
-                      onChange={e => {
-                        const f = e.target.files?.[0];
-                        if (f) handleOrderDocUpload(f);
-                      }}
-                    />
-                    <Upload size={24} style={{ margin: '0 auto 0.5rem', color: '#c084fc' }} />
-                    <p style={{ fontWeight: 'bold', fontSize: '0.85rem', marginBottom: '0.2rem' }}>조사 명령서 파일 등록</p>
-                    <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>클릭하거나 파일을 드래그하여 첨부 (.pdf, .hwp, .doc)</p>
-                  </label>
-                  {(caseData.preliminaryPlan?.orderDocument || planDraft.orderDocument) && (
-                    <div style={{ marginTop: '0.75rem', padding: '0.6rem 0.75rem', background: 'rgba(139, 92, 246, 0.12)', border: '1px solid rgba(139, 92, 246, 0.25)', borderRadius: '0.4rem', color: '#c084fc', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      ✓ {caseData.preliminaryPlan?.orderDocument || planDraft.orderDocument}
+              {/* 우측: 기초 정보 수집 일지 */}
+              <div className="inner-card">
+                <h3 style={{ marginBottom: '1rem', fontSize: '1rem' }}>기초 정보 수집 일지</h3>
+                <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
+                  <input
+                    placeholder="수집 일지 요약 입력..."
+                    className="form-input"
+                    style={{ margin: 0 }}
+                    value={newLog}
+                    onChange={e => setNewLog(e.target.value)}
+                  />
+                  <button className="btn btn-primary" onClick={addPrelimLog} style={{ whiteSpace: 'nowrap', fontSize: '0.85rem' }}>
+                    추가
+                  </button>
+                </div>
+                <div style={{ maxHeight: '280px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  {(caseData.preliminaryLogs || []).length === 0 ? (
+                    <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', textAlign: 'center', padding: '2rem' }}>
+                      등록된 기초 수집 일지가 없습니다.
+                    </p>
+                  ) : (
+                    caseData.preliminaryLogs.map(l => (
+                      <div key={l.id} style={{ background: '#1c1e27', padding: '0.65rem 0.85rem', borderRadius: '0.4rem', borderLeft: '3px solid var(--primary)', fontSize: '0.85rem' }}>
+                        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.2rem' }}>{l.date}</span>
+                        {l.content}
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div style={{ marginTop: '2rem', textAlign: 'right', borderTop: '1px solid var(--surface-border)', paddingTop: '1rem' }}>
+              <button className="btn btn-primary" onClick={() => changeStatus('MAIN', 1)}>
+                2단계(본조사)로 전환 및 착수
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ===================== 2. 본조사 (2단계) ===================== */}
+        {activeTab === 1 && (
+          <div className="animate-fade-in">
+            <h2 className="card-title">2단계: 본조사(증거/출석)</h2>
+            <div className="grid-3" style={{ gap: '1rem' }}>
+              
+              {/* 1. 출석 요구 */}
+              <div className="inner-card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+                  <h3 style={{ fontSize: '0.95rem', margin: 0 }}>출석 요구서 발송 및 일정</h3>
+                  {isTaskInspection && caseData.hasTargetPersons === false && (
+                    <span style={{ fontSize: '0.72rem', color: '#8b5cf6', background: '#f5f3ff', padding: '0.1rem 0.4rem', borderRadius: '0.25rem' }}>
+                      직무감찰 실무자 직접지정
+                    </span>
+                  )}
+                </div>
+
+                <div style={{ marginBottom: '0.5rem' }}>
+                  <label style={{ fontSize: '0.75rem', color: '#475569', display: 'block', marginBottom: '0.2rem' }}>출석 대상자 성명 (직접 입력 또는 선택)</label>
+                  <input
+                    placeholder="출석 대상자 성명 (예: 인사과장 김군수, 담당 주무관 등)"
+                    className="form-input"
+                    value={summonsName}
+                    onChange={e=>setSummonsName(e.target.value)}
+                  />
+                  {isTaskInspection && (
+                    <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        style={{ padding: '0.15rem 0.4rem', fontSize: '0.7rem' }}
+                        onClick={() => setSummonsName(`${caseData.targetDepartment || '해당부서'} 총괄업무담당관`)}
+                      >
+                        + 총괄담당관
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        style={{ padding: '0.15rem 0.4rem', fontSize: '0.7rem' }}
+                        onClick={() => setSummonsName(`${caseData.targetDepartment || '해당부서'} 실무주무관`)}
+                      >
+                        + 실무주무관
+                      </button>
+                      {subject?.name && (
+                        <button
+                          type="button"
+                          className="btn btn-outline"
+                          style={{ padding: '0.15rem 0.4rem', fontSize: '0.7rem' }}
+                          onClick={() => setSummonsName(subject.name)}
+                        >
+                          + {subject.name}
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
 
-                {/* 기초 자료 수집 일지 */}
-                <div className="inner-card">
-                  <h3 style={{ marginBottom: '0.75rem', fontSize: '0.95rem' }}>조사 착수 및 기초자료 수집 일지</h3>
-                  <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem' }}>
-                    <input
-                      placeholder="공문 열람, 현장 확인 등 기록..."
-                      className="form-input"
-                      style={{ flex: 1, margin: 0, padding: '0.45rem' }}
-                      value={newLog}
-                      onChange={e => setNewLog(e.target.value)}
-                    />
-                    <button className="btn btn-outline" style={{ padding: '0.45rem 0.85rem' }} onClick={addPrelimLog}>등록</button>
-                  </div>
-                  <div style={{ maxHeight: '160px', overflowY: 'auto' }}>
-                    {caseData.preliminaryLogs?.length === 0 ? (
-                      <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', textAlign: 'center', padding: '1rem' }}>
-                        등록된 기초자료 수집 기록이 없습니다.
-                      </p>
-                    ) : (
-                      caseData.preliminaryLogs?.map(l => (
-                        <div key={l.id} style={{ padding: '0.5rem 0.65rem', background: '#191b22', marginBottom: '0.4rem', borderRadius: '0.35rem', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
-                          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{l.date}</span>
-                          <p style={{ fontSize: '0.82rem', margin: '0.15rem 0 0 0' }}>{l.content}</p>
-                        </div>
-                      ))
-                    )}
-                  </div>
+                <div style={{ marginBottom: '0.5rem' }}>
+                  <label style={{ fontSize: '0.75rem', color: '#475569', display: 'block', marginBottom: '0.2rem' }}>출석 일시</label>
+                  <input type="datetime-local" className="form-input" value={summonsDate} onChange={e=>setSummonsDate(e.target.value)} />
+                </div>
+
+                <button className="btn btn-primary" style={{ width: '100%', marginBottom: '1rem', fontSize: '0.85rem' }} onClick={addSummons}>출석 요구 등록</button>
+                <div style={{ maxHeight: '200px', overflowY: 'auto' }}>
+                  {caseData.summons?.map(s => (
+                    <div key={s.id} style={{ padding: '0.5rem', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.35rem', marginBottom: '0.5rem', fontSize: '0.8rem' }}>
+                      <strong style={{ color: '#0f172a' }}>{s.personName}</strong>: {s.date.replace('T', ' ')}
+                    </div>
+                  ))}
                 </div>
               </div>
+
+              {/* 2. 문답서 작성 */}
+              <div className="inner-card">
+                <h3 style={{ fontSize: '0.95rem', marginBottom: '0.75rem' }}>문답서 (진술조서) 작성</h3>
+                <div style={{ marginBottom: '0.5rem' }}>
+                  <label style={{ fontSize: '0.75rem', color: '#475569', display: 'block', marginBottom: '0.2rem' }}>참석자 (직접 입력 및 수정 가능)</label>
+                  <input
+                    placeholder="참석자 명단 (예: 주무조사관 이감찰, 피조사자 홍길동)"
+                    className="form-input"
+                    value={qnaAttendees}
+                    onChange={e=>setQnaAttendees(e.target.value)}
+                  />
+                </div>
+                <div style={{ marginBottom: '0.5rem' }}>
+                  <label style={{ fontSize: '0.75rem', color: '#475569', display: 'block', marginBottom: '0.2rem' }}>문답 내용</label>
+                  <textarea
+                    className="form-input"
+                    placeholder="문: 당시 업무 집행 및 관리 감독 상황에 대해 진술하시오.&#10;답: ..."
+                    style={{ minHeight: '110px', fontSize: '0.85rem' }}
+                    value={qnaText}
+                    onChange={e=>setQnaText(e.target.value)}
+                  />
+                </div>
+                <button className="btn btn-primary" style={{ width: '100%', marginBottom: '1rem', fontSize: '0.85rem' }} onClick={addInterrogation}>문답서 등록 완료</button>
+                <div style={{ maxHeight: '150px', overflowY: 'auto' }}>
+                  {caseData.interrogations?.map(i => (
+                    <div key={i.id} style={{ padding: '0.5rem', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.35rem', marginBottom: '0.5rem', fontSize: '0.8rem' }}>
+                      <span style={{ color: '#475569' }}>{i.date} ({i.attendees})</span>
+                      <p style={{ margin: '0.2rem 0 0', whiteSpace: 'pre-wrap', color: '#0f172a' }}>{i.content}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 3. 디지털 증거물 */}
+              <div className="inner-card">
+                <h3 style={{ fontSize: '0.95rem', marginBottom: '0.75rem' }}>디지털 증거물 및 해시 관리</h3>
+                <input placeholder="증거물 명칭 및 내용" className="form-input" value={evName} onChange={e=>setEvName(e.target.value)} />
+                <select className="form-input" value={evType} onChange={e=>setEvType(e.target.value)}>
+                  <option value="문서">문서 / 서류</option>
+                  <option value="디지털파일">디지털 파일 / 저장매체</option>
+                  <option value="녹취">녹취록 / 영상</option>
+                  <option value="물품">물품 / 압수품</option>
+                </select>
+                <input placeholder="제출자 및 수집처" className="form-input" value={evSubmitter} onChange={e=>setEvSubmitter(e.target.value)} />
+                <button className="btn btn-primary" style={{ width: '100%', marginBottom: '1rem', fontSize: '0.85rem' }} onClick={addEvidence}>증거물 등록</button>
+                <div style={{ maxHeight: '180px', overflowY: 'auto' }}>
+                  {caseData.evidence?.map(e => (
+                    <div key={e.id} style={{ padding: '0.5rem', background: '#1c1e27', borderRadius: '0.35rem', marginBottom: '0.5rem', fontSize: '0.75rem' }}>
+                      <strong>{e.evNumber}</strong>: {e.summary} ({e.type})
+                      <div style={{ color: 'var(--text-muted)', fontFamily: 'monospace', wordBreak: 'break-all' }}>해시: {e.hash}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
             </div>
 
-            {caseData.status === 'PRELIMINARY' && (
-              <div style={{ marginTop: '2rem', display: 'flex', justifyContent: 'flex-end', gap: '1rem' }}>
-                <button className="btn btn-outline" onClick={() => changeStatus('ARCHIVED', '(조사 종결)')}>조사 종결 (혐의없음/공람)</button>
-                <button className="btn btn-outline" style={{ color: 'var(--warning)', borderColor: 'var(--warning)' }} onClick={() => changeStatus('ARCHIVED', '(타 기관 이첩)')}>타 기관/수사기관 이첩</button>
-                <button className="btn btn-primary" onClick={() => changeStatus('MAIN')}>
-                  3단계(본조사)로 전환
-                </button>
-              </div>
-            )}
+            <div style={{ marginTop: '2rem', textAlign: 'right', borderTop: '1px solid var(--surface-border)', paddingTop: '1rem' }}>
+              <button className="btn btn-primary" onClick={() => changeStatus('REPORTING', 2)}>
+                3단계(조사 결과) 보고로 전환
+              </button>
+            </div>
           </div>
         )}
 
-        {/* TAB 3 */}
+        {/* ===================== 3. 조사 결과 (3단계) ===================== */}
         {activeTab === 2 && (
           <div className="animate-fade-in">
-            <h2 className="card-title">3단계: 본조사 (조서 작성 및 디지털 증거물)</h2>
-            
-            <div className="grid-2" style={{ marginBottom: '1.5rem' }}>
+            <h2 className="card-title">3단계: 조사 결과 (감찰결과보고서 및 처분 의견)</h2>
+            <div className="grid-2" style={{ gap: '1.25rem' }}>
               <div className="inner-card">
-                <h3 style={{ marginBottom: '1rem' }}>출석 요구 캘린더 등록</h3>
-                <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
-                  <input type="text" placeholder="대상자명" className="form-input" style={{ margin: 0, width: '30%' }} value={summonsName} onChange={e=>setSummonsName(e.target.value)}/>
-                  <input type="datetime-local" className="form-input" style={{ margin: 0, flex: 1 }} value={summonsDate} onChange={e=>setSummonsDate(e.target.value)}/>
-                  <button className="btn btn-outline" onClick={addSummons}>등록</button>
-                </div>
-                {caseData.summons?.map(s => (
-                  <div key={s.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.5rem', borderBottom: '1px solid var(--surface-border)' }}>
-                    <span>{s.personName} ({s.date.replace('T', ' ')})</span>
-                    <span className="badge PRELIMINARY">
-                      {s.status === 'SCHEDULED' ? '출석 예정' : s.status === 'ATTENDED' ? '출석 완료' : '불출석'}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="inner-card">
-                <h3 style={{ marginBottom: '1rem' }}>문답서/진술조서 표준 에디터</h3>
-                <textarea className="form-input" placeholder="문: 혐의를 인정하십니까?&#10;답: 아닙니다..." style={{ minHeight: '100px', margin: 0, marginBottom: '0.5rem' }} value={qnaText} onChange={e=>setQnaText(e.target.value)}></textarea>
-                <button className="btn btn-outline" onClick={addInterrogation}>조서 저장 및 시간 로그 기록</button>
-                <div style={{ marginTop: '1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                  저장된 조서: {caseData.interrogations?.length || 0}건
-                </div>
-              </div>
-            </div>
-
-            <div className="inner-card">
-              <h3 style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}><Key size={18} color="var(--success)"/> 디지털 증거물 (Evidence Room) 관리</h3>
-              <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
-                <input placeholder="증거명/요지" className="form-input" style={{ margin: 0, flex: 2 }} value={evName} onChange={e=>setEvName(e.target.value)}/>
-                <select className="form-input" style={{ margin: 0, flex: 1 }} value={evType} onChange={e=>setEvType(e.target.value)}><option>문서</option><option>사진/영상</option><option>포렌식 데이터</option><option>실물(압수)</option></select>
-                <input placeholder="제출/압수자" className="form-input" style={{ margin: 0, flex: 1 }} value={evSubmitter} onChange={e=>setEvSubmitter(e.target.value)}/>
-                <button className="btn btn-primary" onClick={addEvidence}><Upload size={16}/> 등록</button>
-              </div>
-              <table style={{ width: '100%', fontSize: '0.85rem' }}>
-                <thead><tr><th>고유번호</th><th>유형</th><th>증거요지</th><th>제출자</th><th>해시값(SHA-256)</th></tr></thead>
-                <tbody>
-                  {caseData.evidence?.map(e => (
-                    <tr key={e.id}>
-                      <td style={{ padding: '0.5rem', fontWeight: 'bold' }}>{e.evNumber}</td>
-                      <td>{e.type}</td><td>{e.summary}</td><td>{e.submitter}</td>
-                      <td style={{ fontFamily: 'monospace', color: 'var(--success)' }}>{e.hash}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {caseData.status === 'MAIN' && (
-              <div style={{ marginTop: '2rem', textAlign: 'right' }}>
-                <button className="btn btn-primary" onClick={() => changeStatus('REPORTING')}>4단계(조사 결과)로 전환</button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* TAB 4 : 조사 결과 */}
-        {activeTab === 3 && (
-          <div className="animate-fade-in">
-            <h2 className="card-title">4단계: 조사 결과 (감찰결과보고서 및 의견서)</h2>
-            <div className="grid-2">
-              <div className="inner-card">
-                <h3 style={{ marginBottom: '1rem' }}>감찰결과보고서 파일 첨부</h3>
-                <label style={{ display: 'block', cursor: 'pointer', border: '2px dashed var(--surface-border)', borderRadius: '0.75rem', padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', transition: 'border-color 0.2s' }}
-                  onDragOver={e => { e.preventDefault(); (e.currentTarget as HTMLElement).style.borderColor = 'var(--primary)'; }}
-                  onDragLeave={e => { (e.currentTarget as HTMLElement).style.borderColor = 'var(--surface-border)'; }}
-                  onDrop={e => { e.preventDefault(); (e.currentTarget as HTMLElement).style.borderColor = 'var(--surface-border)'; const f = e.dataTransfer.files[0]; if(f) updateCase({ reportDraft: `[첨부됨] ${f.name}` }, `보고서 파일 첨부: ${f.name}`); }}
-                >
-                  <input type="file" accept=".hwp,.pdf,.doc,.docx" style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if(f) updateCase({ reportDraft: `[첨부됨] ${f.name}` }, `보고서 파일 첨부: ${f.name}`); }} />
-                  <Upload size={32} style={{ margin: '0 auto 0.75rem' }} />
-                  <p style={{ fontWeight: 'bold', marginBottom: '0.25rem' }}>감찰결과보고서 파일 업로드</p>
-                  <p style={{ fontSize: '0.8rem' }}>클릭하거나 파일을 드래그하여 첨부 (.hwp, .pdf, .doc)</p>
-                </label>
+                <h3 style={{ marginBottom: '1rem', fontSize: '1rem' }}>감찰결과보고서 파일 첨부</h3>
+                <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>최종 감찰결과보고서 문서(PDF/HWP)를 등록하여 보고를 완료합니다.</p>
+                <input
+                  type="file"
+                  id="report-file-input"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    if (e.target.files && e.target.files[0]) {
+                      const fname = e.target.files[0].name;
+                      updateCase({ reportDraft: `[첨부 완료] ${fname}` }, `결과보고서 첨부: ${fname}`);
+                    }
+                  }}
+                />
+                <button className="btn btn-outline" style={{ marginTop: '0.5rem' }} onClick={() => document.getElementById('report-file-input')?.click()}>
+                  <Upload size={16} /> 결과보고서 파일 선택
+                </button>
                 {caseData.reportDraft && (
-                  <div style={{ marginTop: '1rem', padding: '0.75rem', background: 'rgba(16,185,129,0.1)', borderRadius: '0.5rem', color: 'var(--success)', fontSize: '0.9rem' }}>
+                  <div style={{ marginTop: '1rem', padding: '0.75rem', background: 'rgba(16,185,129,0.1)', borderRadius: '0.5rem', color: 'var(--success)', fontSize: '0.85rem' }}>
                     ✓ {caseData.reportDraft}
                   </div>
                 )}
               </div>
               <div className="inner-card">
-                <h3 style={{ marginBottom: '1rem' }}>조사관 처분 의견서</h3>
-                <label style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.5rem' }}>
+                <h3 style={{ marginBottom: '1rem', fontSize: '1rem' }}>조사관 종합 처분 의견서</h3>
+                <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.5rem' }}>
                   관련 법규, 양정 기준 및 조사관 종합 검토 의견
                 </label>
-                <textarea className="form-input" placeholder="조사관 처분 의견 (관련 법규, 징계 양정 기준, 정상 참작 사유 등)" style={{ minHeight: '180px', marginBottom: '1rem' }} value={caseData.investigatorOpinion || ''} onChange={e=>updateCase({investigatorOpinion: e.target.value}, '조사관 의견 갱신')} />
+                <textarea
+                  className="form-input"
+                  placeholder="조사관 처분 의견 (관련 법규, 징계 양정 기준, 정상 참작 사유 등)"
+                  style={{ minHeight: '160px', marginBottom: '1rem' }}
+                  value={caseData.investigatorOpinion || ''}
+                  onChange={e => updateCase({ investigatorOpinion: e.target.value }, '조사관 의견 갱신')}
+                />
               </div>
             </div>
-            {caseData.status === 'REPORTING' && (
-              <div style={{ marginTop: '2rem', textAlign: 'right' }}>
-                <button className="btn btn-primary" onClick={() => changeStatus('DISPOSITION')}>5단계(처분심의)로 전환</button>
-              </div>
-            )}
-            {caseData.status !== 'REPORTING' && (
-              <div style={{ marginTop: '2rem', textAlign: 'right' }}>
-                <button className="btn btn-outline" onClick={() => setActiveTab(4)}>5단계(처분심의)로 이동</button>
-              </div>
-            )}
-          </div>
-        )}
 
-        {/* TAB 5 : 처분심의 */}
-        {activeTab === 4 && (
-          <div className="animate-fade-in">
-            <h2 className="card-title">5단계: 처분심의 (처분심의위원회 및 의결)</h2>
-            <div className="grid-2">
-              <div className="inner-card">
-                <h3 style={{ marginBottom: '1rem' }}>조사관 의견 요약 확인</h3>
-                <div style={{ padding: '1rem', background: 'rgba(0,0,0,0.3)', borderRadius: '0.5rem', minHeight: '120px', fontSize: '0.9rem', color: '#e2e8f0', whiteSpace: 'pre-wrap' }}>
-                  {caseData.investigatorOpinion || '등록된 조사관 의견이 없습니다. (4단계에서 작성 가능)'}
-                </div>
-                <div style={{ marginTop: '1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                  보고서: {caseData.reportDraft || '미첨부'}
-                </div>
-              </div>
-              <div className="inner-card">
-                <h3 style={{ marginBottom: '1rem' }}>처분심의위원회 심의 및 최종 의결 등록</h3>
-                <div style={{ marginBottom: '0.75rem' }}>
-                  <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>개최 일자</label>
-                  <input placeholder="개최 일자 (예: 2026-10-15)" className="form-input" value={caseData.committee?.date || ''} onChange={e=>updateCase({committee: {...(caseData.committee as any), date: e.target.value}}, '위원회 개최 일자 등록')}/>
-                </div>
-                <div style={{ marginBottom: '0.75rem' }}>
-                  <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>참석 위원</label>
-                  <input placeholder="참석 위원 명단" className="form-input" value={caseData.committee?.attendees || ''} onChange={e=>updateCase({committee: {...(caseData.committee as any), attendees: e.target.value}}, '위원회 참석자 등록')}/>
-                </div>
-                <div style={{ marginBottom: '0.75rem' }}>
-                  <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>의결 요지 및 최종 결정</label>
-                  <textarea className="form-input" placeholder="의결 요지 및 최종 결정 내용" style={{ minHeight: '90px' }} value={caseData.committee?.decision || ''} onChange={e=>updateCase({committee: {...(caseData.committee as any), decision: e.target.value}}, '위원회 의결사항 등록')}/>
-                </div>
-              </div>
-            </div>
-            <div style={{ marginTop: '2rem', textAlign: 'right' }}>
-              <button className="btn btn-primary" onClick={() => setActiveTab(5)}>6단계(재심의 신청)로 이동</button>
+            <div style={{ marginTop: '2rem', textAlign: 'right', borderTop: '1px solid var(--surface-border)', paddingTop: '1rem' }}>
+              <button className="btn btn-primary" onClick={() => changeStatus('DISPOSITION', 3)}>
+                4단계(처분심의)로 전환
+              </button>
             </div>
           </div>
         )}
 
-        {/* TAB 6 : 재심의 신청 */}
-        {activeTab === 5 && (
+        {/* ===================== 4. 처분심의 및 최종 결재 (4단계) ===================== */}
+        {activeTab === 3 && (
           <div className="animate-fade-in">
-            <h2 className="card-title">6단계: 재심의 신청 (이의신청 접수 및 트래킹)</h2>
-            <div className="grid-2">
+            <h2 className="card-title">4단계: 처분심의 (위원회 심의의결, 처분결정 및 최종 결재)</h2>
+            
+            {/* 1열: 위원회 심의의결 및 처분 입력 */}
+            <div className="grid-2" style={{ gap: '1.25rem', marginBottom: '1.25rem' }}>
               <div className="inner-card">
-                <h3 style={{ marginBottom: '1rem' }}>처분 통보 및 이의신청 기한 트래킹</h3>
-                <label style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>처분 통보일 (기한 기산일)</label>
-                <input type="date" className="form-input" value={caseData.appealDeadline || ''} onChange={e=>updateCase({appealDeadline: e.target.value}, '이의신청 기준일 등록')}/>
-                {caseData.appealDeadline && (
-                  <div style={{ marginTop: '1rem', padding: '1rem', background: 'rgba(239, 68, 68, 0.1)', color: 'var(--danger)', borderRadius: '0.5rem', fontWeight: 'bold' }}>
-                    이의신청 기한 D-Day 트래킹 중 (통보일로부터 30일 이내)
-                  </div>
-                )}
-                <button className="btn btn-outline" style={{ marginTop: '1rem', width: '100%' }}>처분요구서 및 통보서 양식 출력</button>
-              </div>
-              <div className="inner-card">
-                <h3 style={{ marginBottom: '1rem' }}>이의신청(재심의) 접수 정보</h3>
-                <div style={{ marginBottom: '0.75rem' }}>
-                  <label style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>접수 상태</label>
-                  <select className="form-input" value={caseData.appealStatus || 'NONE'} onChange={e=>updateCase({appealStatus: e.target.value as any}, '이의신청 상태 변경')}>
-                    <option value="NONE">미접수 (이의 없음)</option>
-                    <option value="REQUESTED">이의신청 접수 완료 (재심의 진행)</option>
-                    <option value="RESOLVED">재심의 의결 완료</option>
-                  </select>
+                <h3 style={{ marginBottom: '0.75rem', fontSize: '0.98rem' }}>처분심의위원회 심의의결</h3>
+                <div style={{ marginBottom: '0.65rem' }}>
+                  <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.2rem' }}>개최 일자</label>
+                  <input
+                    placeholder="예: 2026-10-15"
+                    className="form-input"
+                    style={{ margin: 0 }}
+                    value={caseData.committee?.date || ''}
+                    onChange={e => updateCase({ committee: { ...(caseData.committee as any), date: e.target.value } }, '위원회 개최 일자 등록')}
+                  />
                 </div>
-                <div style={{ marginBottom: '0.75rem' }}>
-                  <label style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>신청 일자</label>
-                  <input type="date" className="form-input" value={caseData.appealRequestDate || ''} onChange={e=>updateCase({appealRequestDate: e.target.value}, '이의신청 일자 등록')}/>
+                <div style={{ marginBottom: '0.65rem' }}>
+                  <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.2rem' }}>참석 위원</label>
+                  <input
+                    placeholder="참석 위원 명단"
+                    className="form-input"
+                    style={{ margin: 0 }}
+                    value={caseData.committee?.attendees || ''}
+                    onChange={e => updateCase({ committee: { ...(caseData.committee as any), attendees: e.target.value } }, '위원회 참석자 등록')}
+                  />
                 </div>
                 <div>
-                  <label style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>불복 및 이의신청 사유 요지</label>
-                  <textarea className="form-input" placeholder="피조사자 이의신청 사유 및 제출 서류 요약..." style={{ minHeight: '90px' }} value={caseData.appealReason || ''} onChange={e=>updateCase({appealReason: e.target.value}, '이의신청 사유 등록')}/>
+                  <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.2rem' }}>의결 요지</label>
+                  <textarea
+                    className="form-input"
+                    placeholder="의결 요지 및 위원회 결정 내용"
+                    style={{ minHeight: '75px', margin: 0 }}
+                    value={caseData.committee?.decision || ''}
+                    onChange={e => updateCase({ committee: { ...(caseData.committee as any), decision: e.target.value } }, '위원회 의결사항 등록')}
+                  />
                 </div>
               </div>
-            </div>
-            <div style={{ marginTop: '2rem', textAlign: 'right' }}>
-              <button className="btn btn-primary" onClick={() => setActiveTab(6)}>7단계(재심의 결과)로 이동</button>
-            </div>
-          </div>
-        )}
 
-        {/* TAB 7 : 재심의 결과 */}
-        {activeTab === 6 && (
-          <div className="animate-fade-in">
-            <h2 className="card-title">7단계: 재심의 결과 (재심의위원회 심의 및 의결)</h2>
-            <div className="grid-2">
+              {/* 처분 결정 및 징계부가금 */}
               <div className="inner-card">
-                <h3 style={{ marginBottom: '1rem' }}>신청 사유 요약</h3>
-                <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>신청일: {caseData.appealRequestDate || '미등록'}</p>
-                <div style={{ padding: '1rem', background: 'rgba(0,0,0,0.3)', borderRadius: '0.5rem', minHeight: '120px', fontSize: '0.9rem', color: '#e2e8f0', whiteSpace: 'pre-wrap', marginTop: '0.5rem' }}>
-                  {caseData.appealReason || '등록된 이의신청 사유가 없습니다.'}
-                </div>
-              </div>
-              <div className="inner-card">
-                <h3 style={{ marginBottom: '1rem' }}>재심의위원회 의결 등록</h3>
-                <div style={{ marginBottom: '0.75rem' }}>
-                  <label style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>재심의 결정 유형</label>
-                  <select className="form-input" value={caseData.appealResult || ''} onChange={e=>{ updateCase({appealResult: e.target.value, appealStatus: 'RESOLVED'}, '재심의 결과 등록'); }}>
-                    <option value="">결정 선택</option>
-                    <option value="원처분 유지">원처분 유지 (기각)</option>
-                    <option value="감경 처분">감경 처분 (인용)</option>
-                    <option value="처분 취소">처분 취소 (인용)</option>
-                    <option value="재조사 결정">재조사 결정</option>
+                <h3 style={{ marginBottom: '0.75rem', fontSize: '0.98rem' }}>최종 처분 결정 및 부가금</h3>
+                <div style={{ marginBottom: '0.65rem' }}>
+                  <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.2rem' }}>처분 종류 *</label>
+                  <select
+                    className="form-input"
+                    style={{ margin: 0 }}
+                    value={caseData.finalDisposition || ''}
+                    onChange={e => updateCase({ finalDisposition: e.target.value }, '처분 종류 등록')}
+                  >
+                    <option value="">선택 안됨</option>
+                    {isTaskInspection && (
+                      <>
+                        <option value="기관경고">기관경고 (기관/부서)</option>
+                        <option value="기관주의">기관주의 (기관/부서)</option>
+                        <option value="시정요구/개선권고">시정요구 / 개선권고 (업무 개선)</option>
+                        <option value="통보(제도개선)">통보 (제도 개선·보완)</option>
+                      </>
+                    )}
+                    <option value="중징계(파면)">중징계(파면)</option>
+                    <option value="중징계(해임)">중징계(해임)</option>
+                    <option value="중징계(강등)">중징계(강등)</option>
+                    <option value="중징계(정직 3월)">중징계(정직 3월)</option>
+                    <option value="중징계(정직 1월)">중징계(정직 1월)</option>
+                    <option value="경징계(감봉 2월)">경징계(감봉 2월)</option>
+                    <option value="경징계(감봉 1월)">경징계(감봉 1월)</option>
+                    <option value="경징계(견책)">경징계(견책)</option>
+                    <option value="경고/주의">경고 / 주의 (개인)</option>
+                    <option value="혐의없음/면책">혐의없음 / 면책</option>
                   </select>
                 </div>
-                <div style={{ marginBottom: '0.75rem' }}>
-                  <label style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>재심의 일자</label>
-                  <input type="date" className="form-input" value={caseData.appealResultDate || ''} onChange={e=>updateCase({appealResultDate: e.target.value}, '재심의 일자 등록')}/>
-                </div>
-              </div>
-            </div>
-            <div style={{ marginTop: '2rem', textAlign: 'right' }}>
-              <button className="btn btn-primary" onClick={() => setActiveTab(7)}>8단계(종결사건 결과)로 이동</button>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 8 : 종결사건 결과 */}
-        {activeTab === 7 && (
-          <div className="animate-fade-in">
-            <h2 className="card-title">8단계: 종결사건 결과 (최종 처분 확정 및 사건 종결)</h2>
-            <div className="grid-2">
-              <div className="inner-card">
-                <h3 style={{ marginBottom: '1rem' }}>최종 처분 입력</h3>
-                <label style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>처분 종류 *</label>
-                <select className="form-input" value={caseData.finalDisposition || ''} onChange={e=>updateCase({finalDisposition: e.target.value}, '최종 처분명 등록')}>
-                  <option value="">선택 안됨</option><option>중징계(파면)</option><option>중징계(해임)</option><option>중징계(정직)</option><option>경징계(감봉)</option><option>경징계(견책)</option><option>경고/주의</option><option>혐의없음/종결</option>
-                </select>
-                <label style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>징계 부가금 액수 (원)</label>
-                <input type="number" placeholder="징계 부가금 액수 (원)" className="form-input" value={caseData.penaltyAmount || ''} onChange={e=>updateCase({penaltyAmount: Number(e.target.value)}, '부가금 등록')}/>
-                <label style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>처분 일자</label>
-                <input type="date" className="form-input" value={caseData.dispositionDate || ''} onChange={e=>updateCase({dispositionDate: e.target.value}, '처분 일자 등록')}/>
-                
-                {caseData.finalDisposition && (
-                  <div style={{ marginTop: '0.75rem', padding: '0.75rem', background: 'rgba(59, 130, 246, 0.1)', border: '1px solid rgba(59, 130, 246, 0.25)', borderRadius: '0.5rem' }}>
-                    <p style={{ margin: 0, fontWeight: 'bold', color: 'white', fontSize: '0.88rem' }}>최종 확정 처분: {caseData.finalDisposition}</p>
-                    {caseData.penaltyAmount ? <p style={{ margin: '0.2rem 0 0', fontSize: '0.82rem', color: 'var(--warning)' }}>징계부가금: {caseData.penaltyAmount.toLocaleString()}원</p> : null}
-                  </div>
-                )}
-              </div>
-
-              {/* 상급자(지휘관) 최종 결재 란 */}
-              <div className="inner-card" style={{ border: '1px solid rgba(59, 130, 246, 0.35)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                  <h3 style={{ margin: 0, color: '#60a5fa', fontSize: '0.98rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <ShieldCheck size={18} /> 최종 감찰 처분 상급자 결재
-                  </h3>
-                  <span style={{
-                    padding: '0.2rem 0.55rem',
-                    borderRadius: '999px',
-                    fontSize: '0.75rem',
-                    fontWeight: 'bold',
-                    background: caseData.finalApprovalStatus === 'APPROVED' ? 'rgba(16, 185, 129, 0.2)' : caseData.finalApprovalStatus === 'PENDING' ? 'rgba(245, 158, 11, 0.2)' : 'rgba(255, 255, 255, 0.08)',
-                    color: caseData.finalApprovalStatus === 'APPROVED' ? 'var(--success)' : caseData.finalApprovalStatus === 'PENDING' ? 'var(--warning)' : 'var(--text-muted)'
-                  }}>
-                    {caseData.finalApprovalStatus === 'APPROVED' ? '최종 결재 승인 완료' : caseData.finalApprovalStatus === 'PENDING' ? '결재 대기 중' : '결재 미상신'}
-                  </span>
-                </div>
-
                 <div style={{ marginBottom: '0.65rem' }}>
+                  <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.2rem' }}>징계 부가금 액수 (원)</label>
+                  <input
+                    type="number"
+                    className="form-input"
+                    style={{ margin: 0 }}
+                    placeholder="0"
+                    value={caseData.penaltyAmount || ''}
+                    onChange={e => updateCase({ penaltyAmount: Number(e.target.value) }, '부가금 등록')}
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.2rem' }}>처분 확정 일자</label>
+                  <input
+                    type="date"
+                    className="form-input"
+                    style={{ margin: 0 }}
+                    value={caseData.dispositionDate || ''}
+                    onChange={e => updateCase({ dispositionDate: e.target.value }, '처분 일자 등록')}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* 상급자(지휘관) 최종 결재 승인란 */}
+            <div className="inner-card" style={{ border: '1px solid rgba(59, 130, 246, 0.35)', marginBottom: '1.25rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <h3 style={{ margin: 0, color: '#60a5fa', fontSize: '0.98rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <ShieldCheck size={18} /> 상급자(지휘관) 최종 처분 결재 승인
+                </h3>
+                <span style={{
+                  padding: '0.2rem 0.55rem',
+                  borderRadius: '999px',
+                  fontSize: '0.75rem',
+                  fontWeight: 'bold',
+                  background: caseData.finalApprovalStatus === 'APPROVED' ? 'rgba(16, 185, 129, 0.2)' : caseData.finalApprovalStatus === 'PENDING' ? 'rgba(245, 158, 11, 0.2)' : 'rgba(255, 255, 255, 0.08)',
+                  color: caseData.finalApprovalStatus === 'APPROVED' ? 'var(--success)' : caseData.finalApprovalStatus === 'PENDING' ? 'var(--warning)' : 'var(--text-muted)'
+                }}>
+                  {caseData.finalApprovalStatus === 'APPROVED' ? '최종 결재 승인 완료' : caseData.finalApprovalStatus === 'PENDING' ? '결재 대기 중' : '결재 미상신'}
+                </span>
+              </div>
+
+              <div className="grid-2" style={{ gap: '0.75rem', marginBottom: '0.65rem' }}>
+                <div>
                   <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.2rem' }}>최종 결재권자</label>
                   <input
-                    placeholder="예: 직무감찰단장 대령 박지휘"
                     className="form-input"
                     style={{ margin: 0, padding: '0.45rem' }}
                     value={caseData.finalApproverName || '직무감찰단장 대령 박지휘'}
                     onChange={e => updateCase({ finalApproverName: e.target.value }, '결재권자 변경')}
                   />
                 </div>
-
-                <div style={{ marginBottom: '0.75rem' }}>
-                  <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.2rem' }}>상급자 결재 승인 의견</label>
-                  <textarea
-                    placeholder="조사 결과 및 처분 양정 검토 의견 기술..."
+                <div>
+                  <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.2rem' }}>결재 의견 기술</label>
+                  <input
                     className="form-input"
-                    style={{ minHeight: '65px', margin: 0, padding: '0.45rem' }}
+                    style={{ margin: 0, padding: '0.45rem' }}
+                    placeholder="조사 결과 및 처분 양정 검토 의견"
                     value={caseData.finalApprovalComment || ''}
                     onChange={e => updateCase({ finalApprovalComment: e.target.value }, '결재 의견 작성')}
                   />
                 </div>
+              </div>
 
-                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                  {caseData.finalApprovalStatus !== 'APPROVED' ? (
-                    <>
-                      <button
-                        className="btn btn-outline"
-                        style={{ fontSize: '0.8rem', padding: '0.4rem 0.75rem' }}
-                        onClick={() => {
-                          updateCase({
-                            finalApprovalStatus: 'PENDING',
-                            finalApprovalDate: new Date().toISOString().split('T')[0]
-                          }, '최종 처분 결재 상신');
-                          alert('상급자(지휘관)에게 최종 처분 결재가 상신되었습니다.');
-                        }}
-                      >
-                        결재 상신
-                      </button>
-                      <button
-                        className="btn btn-primary"
-                        style={{ background: 'var(--success)', fontSize: '0.8rem', padding: '0.4rem 0.75rem' }}
-                        onClick={() => {
-                          updateCase({
-                            finalApprovalStatus: 'APPROVED',
-                            finalApprovalDate: new Date().toISOString().split('T')[0],
-                            finalApprovalComment: caseData.finalApprovalComment || '조사 결과 및 처분 양정 승인함.'
-                          }, '최종 결재 승인 완료');
-                          alert('상급자 최종 결재 승인이 완료되었습니다. 이제 사건을 최종 종결 처리할 수 있습니다.');
-                        }}
-                      >
-                        상급자 결재 승인 처리
-                      </button>
-                    </>
-                  ) : (
-                    <div style={{ color: 'var(--success)', fontWeight: 'bold', fontSize: '0.85rem' }}>
-                      ✓ {caseData.finalApprovalDate} 상급자 최종 결재 승인 완료 ({caseData.finalApproverName || '결재관'})
-                    </div>
-                  )}
-                </div>
+              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                {caseData.finalApprovalStatus !== 'APPROVED' ? (
+                  <>
+                    <button
+                      className="btn btn-outline"
+                      style={{ fontSize: '0.8rem', padding: '0.4rem 0.75rem' }}
+                      onClick={() => {
+                        updateCase({
+                          finalApprovalStatus: 'PENDING',
+                          finalApprovalDate: new Date().toISOString().split('T')[0]
+                        }, '최종 처분 결재 상신');
+                        alert('상급자(지휘관)에게 최종 처분 결재가 상신되었습니다.');
+                      }}
+                    >
+                      결재 상신
+                    </button>
+                    <button
+                      className="btn btn-primary"
+                      style={{ background: 'var(--success)', fontSize: '0.8rem', padding: '0.4rem 0.75rem' }}
+                      onClick={() => {
+                        updateCase({
+                          finalApprovalStatus: 'APPROVED',
+                          finalApprovalDate: new Date().toISOString().split('T')[0],
+                          finalApprovalComment: caseData.finalApprovalComment || '조사 결과 및 처분 양정 승인함.'
+                        }, '최종 결재 승인 완료');
+                        alert('상급자 최종 결재 승인이 완료되었습니다. 이제 사건을 최종 종결 처리할 수 있습니다.');
+                      }}
+                    >
+                      상급자 결재 승인 처리
+                    </button>
+                  </>
+                ) : (
+                  <div style={{ color: 'var(--success)', fontWeight: 'bold', fontSize: '0.85rem' }}>
+                    ✓ {caseData.finalApprovalDate} 상급자 최종 결재 승인 완료 ({caseData.finalApproverName || '결재관'})
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* 과거 종결 선례 데이터베이스 매트릭스 */}
-            <div className="inner-card" style={{ marginTop: '1.25rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                <h3 style={{ margin: 0, fontSize: '0.95rem', color: '#60a5fa' }}>
-                  동일 비위 유형 및 과거 종결사건 선례 매트릭스 ({caseData.violationType})
+            {/* 과거 종결 선례 매트릭스 표 */}
+            <div className="inner-card" style={{ marginBottom: '1.25rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
+                <h3 style={{ margin: 0, fontSize: '0.92rem', color: '#60a5fa' }}>
+                  동일 비위 유형 과거 종결사건 선례 조회 ({caseData.violationType})
                 </h3>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                  기록된 종결 선례: {allArchivedCases.filter(c => c.id !== caseData.id).length}건
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                  기록된 선례: {allArchivedCases.filter(c => c.id !== caseData.id).length}건
                 </span>
               </div>
-              <div style={{ maxHeight: '200px', overflowY: 'auto' }}>
+              <div style={{ maxHeight: '160px', overflowY: 'auto' }}>
                 <table style={{ width: '100%', fontSize: '0.8rem', borderCollapse: 'collapse' }}>
                   <thead>
                     <tr style={{ borderBottom: '1px solid var(--surface-border)', color: 'var(--text-muted)', textAlign: 'left' }}>
-                      <th style={{ padding: '0.45rem' }}>사건번호</th>
-                      <th style={{ padding: '0.45rem' }}>관련자</th>
-                      <th style={{ padding: '0.45rem' }}>비위유형</th>
-                      <th style={{ padding: '0.45rem' }}>최종처분</th>
-                      <th style={{ padding: '0.45rem' }}>부가금</th>
-                      <th style={{ padding: '0.45rem' }}>처분일자</th>
-                      <th style={{ padding: '0.45rem' }}>비위요지</th>
+                      <th style={{ padding: '0.4rem' }}>사건번호</th>
+                      <th style={{ padding: '0.4rem' }}>비위유형</th>
+                      <th style={{ padding: '0.4rem' }}>최종처분</th>
+                      <th style={{ padding: '0.4rem' }}>부가금</th>
+                      <th style={{ padding: '0.4rem' }}>처분일자</th>
                     </tr>
                   </thead>
                   <tbody>
                     {allArchivedCases.filter(c => c.id !== caseData.id).map(ac => {
-                      const asub = allSubjects.find(s => s.id === ac.subjectId);
-                      const isMatch = ac.violationType === caseData.violationType;
+                      const isMatch = (ac.violationType || '').includes(caseData.violationType);
                       return (
                         <tr
                           key={ac.id}
@@ -726,17 +920,13 @@ export default function CaseDetail() {
                             background: isMatch ? 'rgba(59, 130, 246, 0.08)' : 'transparent',
                           }}
                         >
-                          <td style={{ padding: '0.45rem', fontWeight: isMatch ? 'bold' : 'normal', color: isMatch ? 'white' : 'var(--text-muted)' }}>
+                          <td style={{ padding: '0.4rem', fontWeight: isMatch ? 'bold' : 'normal', color: isMatch ? 'white' : 'var(--text-muted)' }}>
                             {ac.caseNumber} {isMatch ? '★' : ''}
                           </td>
-                          <td style={{ padding: '0.45rem' }}>{asub?.name} ({asub?.rank})</td>
-                          <td style={{ padding: '0.45rem', color: isMatch ? '#60a5fa' : 'var(--text-muted)' }}>{ac.violationType}</td>
-                          <td style={{ padding: '0.45rem', color: 'var(--warning)', fontWeight: 'bold' }}>{ac.finalDisposition || '미등록'}</td>
-                          <td style={{ padding: '0.45rem' }}>{ac.penaltyAmount ? `${ac.penaltyAmount.toLocaleString()}원` : '-'}</td>
-                          <td style={{ padding: '0.45rem', color: 'var(--text-muted)' }}>{ac.dispositionDate || '-'}</td>
-                          <td style={{ padding: '0.45rem', color: 'var(--text-muted)', maxWidth: '240px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={ac.summary}>
-                            {ac.summary}
-                          </td>
+                          <td style={{ padding: '0.4rem', color: isMatch ? '#60a5fa' : 'var(--text-muted)' }}>{ac.violationType}</td>
+                          <td style={{ padding: '0.4rem', color: 'var(--warning)', fontWeight: 'bold' }}>{ac.finalDisposition || '미등록'}</td>
+                          <td style={{ padding: '0.4rem' }}>{ac.penaltyAmount ? `${ac.penaltyAmount.toLocaleString()}원` : '-'}</td>
+                          <td style={{ padding: '0.4rem', color: 'var(--text-muted)' }}>{ac.dispositionDate || '-'}</td>
                         </tr>
                       );
                     })}
@@ -744,9 +934,14 @@ export default function CaseDetail() {
                 </table>
               </div>
             </div>
-            
-            {caseData.status !== 'ARCHIVED' && (
-              <div style={{ marginTop: '2rem', textAlign: 'right', borderTop: '1px solid var(--surface-border)', paddingTop: '1.5rem' }}>
+
+            {/* 하단 종결 처리 및 재심의 이동 */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--surface-border)', paddingTop: '1.25rem' }}>
+              <button className="btn btn-outline" onClick={() => setActiveTab(4)} style={{ fontSize: '0.85rem' }}>
+                처분 불복 시: 5단계(재심의 신청)로 이동 →
+              </button>
+
+              {caseData.status !== 'ARCHIVED' && (
                 <button
                   className="btn btn-primary"
                   style={{
@@ -757,14 +952,258 @@ export default function CaseDetail() {
                   disabled={caseData.finalApprovalStatus !== 'APPROVED'}
                   onClick={() => changeStatus('ARCHIVED')}
                 >
-                  <Lock size={18} style={{ marginRight: '0.5rem' }}/> 최종 처분 확정 및 사건 종결 처리 {caseData.finalApprovalStatus !== 'APPROVED' ? '(상급자 최종 결재 필요)' : ''}
+                  <Lock size={16} style={{ marginRight: '0.4rem' }} /> 최종 처분 확정 및 사건 종결 처리 {caseData.finalApprovalStatus !== 'APPROVED' ? '(상급자 결재 필요)' : ''}
                 </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         )}
+
+        {/* ===================== 5. 재심의 신청 (5단계) ===================== */}
+        {activeTab === 4 && (
+          <div className="animate-fade-in">
+            <h2 className="card-title">5단계: 재심의 신청 (처분 이의신청 접수 및 트래킹)</h2>
+            <div className="grid-2" style={{ gap: '1.25rem' }}>
+              <div className="inner-card">
+                <h3 style={{ marginBottom: '0.75rem', fontSize: '0.98rem' }}>처분 통보 및 이의신청 기한 트래킹</h3>
+                <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>처분 통보일 (기한 기산일)</label>
+                <input
+                  type="date"
+                  className="form-input"
+                  value={caseData.appealDeadline || ''}
+                  onChange={e => updateCase({ appealDeadline: e.target.value }, '이의신청 기준일 등록')}
+                />
+                {caseData.appealDeadline && (
+                  <div style={{ marginTop: '0.75rem', padding: '0.75rem', background: 'rgba(239, 68, 68, 0.1)', color: 'var(--danger)', borderRadius: '0.4rem', fontSize: '0.85rem', fontWeight: 'bold' }}>
+                    이의신청 기한 D-Day 트래킹 중 (통보일로부터 30일 이내)
+                  </div>
+                )}
+              </div>
+
+              <div className="inner-card">
+                <h3 style={{ marginBottom: '0.75rem', fontSize: '0.98rem' }}>이의신청(재심의) 접수 정보</h3>
+                <div style={{ marginBottom: '0.65rem' }}>
+                  <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.2rem' }}>접수 상태</label>
+                  <select
+                    className="form-input"
+                    style={{ margin: 0 }}
+                    value={caseData.appealStatus || 'NONE'}
+                    onChange={e => updateCase({ appealStatus: e.target.value as any }, '이의신청 상태 변경')}
+                  >
+                    <option value="NONE">미접수 (이의 없음)</option>
+                    <option value="REQUESTED">이의신청 접수 완료 (재심의 진행)</option>
+                    <option value="RESOLVED">재심의 의결 완료</option>
+                  </select>
+                </div>
+                <div style={{ marginBottom: '0.65rem' }}>
+                  <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.2rem' }}>신청 일자</label>
+                  <input
+                    type="date"
+                    className="form-input"
+                    style={{ margin: 0 }}
+                    value={caseData.appealRequestDate || ''}
+                    onChange={e => updateCase({ appealRequestDate: e.target.value }, '이의신청 일자 등록')}
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.2rem' }}>불복 및 이의신청 사유 요지</label>
+                  <textarea
+                    className="form-input"
+                    placeholder="피조사자 이의신청 사유 및 제출 서류 요약..."
+                    style={{ minHeight: '80px', margin: 0 }}
+                    value={caseData.appealReason || ''}
+                    onChange={e => updateCase({ appealReason: e.target.value }, '이의신청 사유 등록')}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div style={{ marginTop: '2rem', textAlign: 'right', borderTop: '1px solid var(--surface-border)', paddingTop: '1rem' }}>
+              <button className="btn btn-primary" onClick={() => setActiveTab(5)}>
+                6단계(재심의 결과)로 이동
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ===================== 6. 재심의 결과 (6단계) ===================== */}
+        {activeTab === 5 && (
+          <div className="animate-fade-in">
+            <h2 className="card-title">6단계: 재심의 결과 (재심의위원회 심의 및 최종 확정)</h2>
+            <div className="grid-2" style={{ gap: '1.25rem' }}>
+              <div className="inner-card">
+                <h3 style={{ marginBottom: '0.75rem', fontSize: '0.98rem' }}>신청 사유 요약</h3>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>신청일: {caseData.appealRequestDate || '미등록'}</p>
+                <div style={{ padding: '0.85rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '0.4rem', minHeight: '100px', fontSize: '0.85rem', color: 'var(--text-main)', whiteSpace: 'pre-wrap' }}>
+                  {caseData.appealReason || '등록된 이의신청 사유가 없습니다.'}
+                </div>
+              </div>
+
+              <div className="inner-card">
+                <h3 style={{ marginBottom: '0.75rem', fontSize: '0.98rem' }}>재심의위원회 의결 등록</h3>
+                <div style={{ marginBottom: '0.75rem' }}>
+                  <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.2rem' }}>재심의 결정 유형 *</label>
+                  <select
+                    className="form-input"
+                    style={{ margin: 0 }}
+                    value={caseData.appealResult || ''}
+                    onChange={e => updateCase({ appealResult: e.target.value, appealStatus: 'RESOLVED' }, '재심의 결과 등록')}
+                  >
+                    <option value="">결정 선택</option>
+                    <option value="원처분 유지">원처분 유지 (기각)</option>
+                    <option value="감경 처분">감경 처분 (인용)</option>
+                    <option value="처분 취소">처분 취소 (인용)</option>
+                    <option value="재조사 결정">재조사 결정</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.2rem' }}>재심의 의결 일자</label>
+                  <input
+                    type="date"
+                    className="form-input"
+                    style={{ margin: 0 }}
+                    value={caseData.appealResultDate || ''}
+                    onChange={e => updateCase({ appealResultDate: e.target.value }, '재심의 일자 등록')}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div style={{ marginTop: '2rem', textAlign: 'right', borderTop: '1px solid var(--surface-border)', paddingTop: '1rem' }}>
+              <button className="btn btn-outline" onClick={() => navigate('/cases')}>
+                사건 목록 전체로 돌아가기
+              </button>
+            </div>
+          </div>
+        )}
+
       </div>
-      <style>{`.inner-card { background: rgba(0,0,0,0.2); padding: 1.5rem; border-radius: 0.75rem; } .form-input { width: 100%; padding: 0.75rem; border-radius: 0.5rem; border: 1px solid var(--surface-border); background: rgba(0,0,0,0.4); color: white; display: block; margin-bottom: 0.5rem; }`}</style>
+      <style>{`.inner-card { background: #f8fafc; border: 1px solid #e2e8f0; padding: 1.25rem; border-radius: 0.75rem; } .form-input { width: 100%; padding: 0.75rem; border-radius: 0.5rem; border: 1px solid #cbd5e1; background: #ffffff; color: var(--text-main); display: block; margin-bottom: 0.5rem; }`}</style>
+
+      {/* 직무감찰 관련자 직접 변경 모달 */}
+      {isTargetModalOpen && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          background: 'rgba(0, 0, 0, 0.65)',
+          backdropFilter: 'blur(4px)',
+          zIndex: 9999,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '1.5rem',
+        }}>
+          <div style={{
+            width: '100%',
+            maxWidth: '560px',
+            background: '#ffffff',
+            borderRadius: '1rem',
+            border: '1px solid #cbd5e1',
+            boxShadow: '0 20px 50px rgba(0,0,0,0.2)',
+            overflow: 'hidden'
+          }}>
+            <div style={{
+              padding: '1.15rem 1.5rem',
+              borderBottom: '1px solid #e2e8f0',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              background: '#ffffff'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <Edit3 size={18} color="#8b5cf6" />
+                <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#0f172a' }}>직무감찰 관련자 설정 변경</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsTargetModalOpen(false)}
+                style={{ background: 'transparent', border: 'none', color: '#64748b', cursor: 'pointer' }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+              <div>
+                <label style={{ fontSize: '0.85rem', fontWeight: 'bold', color: '#0f172a', display: 'block', marginBottom: '0.6rem' }}>
+                  관련자(대상자) 모드 선택
+                </label>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.88rem', color: '#334155' }}>
+                    <input
+                      type="radio"
+                      name="targetModalOption"
+                      checked={targetOption === 'NONE'}
+                      onChange={() => setTargetOption('NONE')}
+                    />
+                    <strong>대상자 없음</strong> (부서·기관·업무 대상 직무감찰)
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.88rem', color: '#334155' }}>
+                    <input
+                      type="radio"
+                      name="targetModalOption"
+                      checked={targetOption === 'CUSTOM'}
+                      onChange={() => setTargetOption('CUSTOM')}
+                    />
+                    <strong>관련자 직접 지정 / 입력</strong> (1명 또는 복수 인원)
+                  </label>
+                </div>
+              </div>
+
+              {targetOption === 'CUSTOM' && (
+                <div>
+                  <label style={{ fontSize: '0.82rem', color: '#475569', display: 'block', marginBottom: '0.35rem' }}>
+                    관련 대상자 명단 (직접 입력) *
+                  </label>
+                  <input
+                    className="form-input"
+                    value={customTargetText}
+                    onChange={e => setCustomTargetText(e.target.value)}
+                    placeholder="예: 홍길동(대위), 김철수(사무관), 박민수(소령)"
+                    style={{ margin: 0 }}
+                  />
+                  <span style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.35rem', display: 'block' }}>
+                    여러 명일 경우 쉼표(,)로 구분하여 입력하시면 각 진행 단계와 조사 계획서에 자동 반영됩니다.
+                  </span>
+                </div>
+              )}
+
+              {targetOption === 'NONE' && (
+                <div style={{
+                  padding: '0.85rem',
+                  background: '#f8fafc',
+                  borderRadius: '0.5rem',
+                  border: '1px dashed #cbd5e1',
+                  fontSize: '0.82rem',
+                  color: '#475569',
+                  lineHeight: 1.4
+                }}>
+                  본 사건을 <strong>'대상자 없음'</strong>으로 전환합니다. 사건 목록 및 조사 계획서에 특정 개인 피조사자가 아닌 대상 기관({caseData.targetDepartment || caseData.departmentCode}) 중심의 실태 감찰로 표기됩니다.
+                </div>
+              )}
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.5rem' }}>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => setIsTargetModalOpen(false)}
+                  style={{ padding: '0.5rem 1rem' }}
+                >
+                  취소
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleSaveCustomTarget}
+                  style={{ padding: '0.5rem 1.25rem', background: '#8b5cf6', borderColor: '#8b5cf6' }}
+                >
+                  <Check size={16} /> 설정 반영
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

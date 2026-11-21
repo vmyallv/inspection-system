@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import mainBannerImg from '../assets/main-banner.jpg';
 
 export default function Home() {
@@ -11,18 +12,33 @@ export default function Home() {
       padding: '0.5rem',
       boxSizing: 'border-box',
     }}>
-      <div style={{
-        maxWidth: '100%',
-        maxHeight: 'calc(100vh - 5rem)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: '1rem',
-        overflow: 'hidden',
-        boxShadow: '0 20px 50px rgba(0, 0, 0, 0.6)',
-        border: '1px solid rgba(255, 255, 255, 0.1)',
-        background: '#161922',
-      }}>
+      <Link
+        to="/dashboard"
+        title="직무감찰 현황 바로가기"
+        style={{
+          textDecoration: 'none',
+          cursor: 'pointer',
+          maxWidth: '100%',
+          maxHeight: 'calc(100vh - 5rem)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderRadius: '1rem',
+          overflow: 'hidden',
+          boxShadow: '0 10px 30px rgba(0, 0, 0, 0.08)',
+          border: '1px solid #cbd5e1',
+          background: '#ffffff',
+          transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+        }}
+        onMouseEnter={e => {
+          e.currentTarget.style.transform = 'scale(1.005)';
+          e.currentTarget.style.boxShadow = '0 15px 40px rgba(37, 99, 235, 0.15)';
+        }}
+        onMouseLeave={e => {
+          e.currentTarget.style.transform = 'scale(1)';
+          e.currentTarget.style.boxShadow = '0 10px 30px rgba(0, 0, 0, 0.08)';
+        }}
+      >
         <img
           src={mainBannerImg}
           alt="감찰 정보시스템 메인"
@@ -35,7 +51,7 @@ export default function Home() {
             display: 'block',
           }}
         />
-      </div>
+      </Link>
     </div>
   );
 }
