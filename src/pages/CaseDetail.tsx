@@ -3,24 +3,21 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { loadDb, saveCases, addAuditLog, CASE_STATUS_LABELS } from '../mockDb';
 import type { Case, Subject, PrelimPlan, CaseStatus } from '../mockDb';
 import {
-  ArrowLeft,
+  ArrowRight,
+  Undo2,
   Upload,
   Lock,
-  ShieldCheck,
   FileText,
   Edit3,
   X,
   Check,
 } from 'lucide-react';
 
-// 감찰조사 진행관리의 6단계 체계와 1:1 완벽 일치
+// 감찰조사 진행관리의 3단계 체계
 const TABS = [
   '조사 계획',
   '본조사(증거/출석)',
   '조사 결과',
-  '처분심의',
-  '재심의 신청',
-  '재심의 결과',
 ];
 
 export default function CaseDetail() {
@@ -28,7 +25,6 @@ export default function CaseDetail() {
   const navigate = useNavigate();
   const [caseData, setCaseData] = useState<Case | null>(null);
   const [subject, setSubject] = useState<Subject | null>(null);
-  const [allArchivedCases, setAllArchivedCases] = useState<Case[]>([]);
   const [activeTab, setActiveTab] = useState(0);
 
   // 하위 서식 상태
@@ -57,7 +53,6 @@ export default function CaseDetail() {
   const refreshData = () => {
     const db = loadDb();
     const c = db.cases.find(c => c.id === id);
-    setAllArchivedCases(db.cases.filter(item => item.status === 'ARCHIVED'));
     if (c) {
       setCaseData(c);
       const foundSub = db.subjects.find(s => s.id === c.subjectId) || null;
@@ -216,6 +211,9 @@ export default function CaseDetail() {
 
   const isArchived = caseData.status === 'ARCHIVED';
   const isTaskInspection = caseData.inspectionType === '직무감찰';
+  const isApproved = caseData.finalApprovalStatus === 'APPROVED';
+  // 최종 결재 승인 또는 종결 전에는 자유롭게 앞·뒷단계 이동 가능
+  const canFreelyNavigate = !isApproved && !isArchived;
 
   // 관련자 표시 텍스트 생성
   let relatedPersonText = '';
@@ -234,11 +232,8 @@ export default function CaseDetail() {
   return (
     <div style={{ pointerEvents: isArchived ? 'none' : 'auto', opacity: isArchived ? 0.85 : 1 }}>
       
-      {/* 최상단 네비게이션 및 사건 헤더 */}
+      {/* 최상단 사건 헤더 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1.25rem' }}>
-        <button onClick={() => navigate('/cases')} className="btn btn-outline" style={{ pointerEvents: 'auto' }}>
-          <ArrowLeft size={20} />
-        </button>
         <div style={{ flex: 1 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
             <h1 className="page-title" style={{ margin: 0, fontSize: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#0f172a' }}>
@@ -325,32 +320,34 @@ export default function CaseDetail() {
         </div>
       </div>
 
-      {/* 6단계 워크플로우 탭 바 (1.조사계획 ~ 6.재심의결과) */}
-      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem', borderBottom: '1px solid var(--surface-border)', overflowX: 'auto', paddingBottom: '0.25rem' }}>
-        {TABS.map((tab, idx) => {
-          const isSelected = activeTab === idx;
-          return (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(idx)}
-              style={{
-                background: 'transparent',
-                border: 'none',
-                color: isSelected ? 'var(--primary)' : '#475569',
-                fontWeight: isSelected ? 'bold' : 'normal',
-                fontSize: '0.95rem',
-                cursor: 'pointer',
-                padding: '0.6rem 0.9rem',
-                borderBottom: isSelected ? '3px solid var(--primary)' : '3px solid transparent',
-                whiteSpace: 'nowrap',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              {idx + 1}. {tab}
-            </button>
-          );
-        })}
-      </div>
+      {/* 감찰조사 진행관리 3단계 워크플로우 탭 바 (처분심의/재심의 단계에서는 숨김) */}
+      {activeTab < 3 && (
+        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem', borderBottom: '1px solid var(--surface-border)', overflowX: 'auto', paddingBottom: '0.25rem' }}>
+          {TABS.map((tab, idx) => {
+            const isSelected = activeTab === idx;
+            return (
+              <button
+                key={tab}
+                onClick={() => setActiveTab(idx)}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: isSelected ? 'var(--primary)' : '#475569',
+                  fontWeight: isSelected ? 'bold' : 'normal',
+                  fontSize: '0.95rem',
+                  cursor: 'pointer',
+                  padding: '0.6rem 0.9rem',
+                  borderBottom: isSelected ? '3px solid var(--primary)' : '3px solid transparent',
+                  whiteSpace: 'nowrap',
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                {idx + 1}. {tab}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <div className="card" style={{ minHeight: '550px' }}>
         
@@ -516,9 +513,45 @@ export default function CaseDetail() {
               </div>
             </div>
 
-            <div style={{ marginTop: '2rem', textAlign: 'right', borderTop: '1px solid var(--surface-border)', paddingTop: '1rem' }}>
-              <button className="btn btn-primary" onClick={() => changeStatus('MAIN', 1)}>
-                2단계(본조사)로 전환 및 착수
+            {/* 1단계 하단 전환 컨트롤 바 */}
+            <div style={{
+              marginTop: '2rem',
+              display: 'flex',
+              justifyContent: 'flex-end',
+              alignItems: 'center',
+              gap: '0.65rem',
+              borderTop: '1px solid var(--surface-border)',
+              paddingTop: '1rem',
+              flexWrap: 'wrap'
+            }}>
+              {canFreelyNavigate && caseData.status !== 'INTAKE' && (
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  style={{ fontSize: '0.85rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                  onClick={() => changeStatus('INTAKE', 0)}
+                  title="사건 진행 현황을 접수·초기 단계로 되돌립니다"
+                >
+                  <Undo2 size={15} /> 전단계(접수·등록)로 전환
+                </button>
+              )}
+              {canFreelyNavigate && caseData.status !== 'PRELIMINARY' && caseData.status !== 'INTAKE' && (
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  style={{ fontSize: '0.85rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                  onClick={() => changeStatus('PRELIMINARY', 0)}
+                  title="사건 진행 현황을 1단계(조사 계획)로 변경합니다"
+                >
+                  <Undo2 size={15} /> 1단계(조사 계획)로 전환
+                </button>
+              )}
+              <button
+                className="btn btn-primary"
+                onClick={() => changeStatus('MAIN', 1)}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem' }}
+              >
+                2단계(본조사)로 전환 및 착수 <ArrowRight size={16} />
               </button>
             </div>
           </div>
@@ -653,9 +686,45 @@ export default function CaseDetail() {
 
             </div>
 
-            <div style={{ marginTop: '2rem', textAlign: 'right', borderTop: '1px solid var(--surface-border)', paddingTop: '1rem' }}>
-              <button className="btn btn-primary" onClick={() => changeStatus('REPORTING', 2)}>
-                3단계(조사 결과) 보고로 전환
+            {/* 2단계 하단 전환 컨트롤 바 */}
+            <div style={{
+              marginTop: '2rem',
+              display: 'flex',
+              justifyContent: 'flex-end',
+              alignItems: 'center',
+              borderTop: '1px solid var(--surface-border)',
+              paddingTop: '1rem',
+              flexWrap: 'wrap',
+              gap: '0.65rem'
+            }}>
+              {canFreelyNavigate && (
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  style={{ fontSize: '0.85rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                  onClick={() => changeStatus('PRELIMINARY', 0)}
+                  title="사건 진행 현황을 1단계(조사 계획)로 되돌립니다"
+                >
+                  <Undo2 size={15} /> 전단계: 1단계(조사 계획)로 전환
+                </button>
+              )}
+              {canFreelyNavigate && caseData.status !== 'MAIN' && (
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  style={{ fontSize: '0.85rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                  onClick={() => changeStatus('MAIN', 1)}
+                  title="사건 진행 현황을 2단계(본조사)로 변경합니다"
+                >
+                  <Undo2 size={15} /> 2단계(본조사)로 전환
+                </button>
+              )}
+              <button
+                className="btn btn-primary"
+                onClick={() => changeStatus('REPORTING', 2)}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem' }}
+              >
+                다음단계: 3단계(조사 결과)로 전환 <ArrowRight size={16} />
               </button>
             </div>
           </div>
@@ -704,9 +773,56 @@ export default function CaseDetail() {
               </div>
             </div>
 
-            <div style={{ marginTop: '2rem', textAlign: 'right', borderTop: '1px solid var(--surface-border)', paddingTop: '1rem' }}>
-              <button className="btn btn-primary" onClick={() => changeStatus('DISPOSITION', 3)}>
-                4단계(처분심의)로 전환
+            {/* 3단계 하단 전환 컨트롤 바 */}
+            <div style={{
+              marginTop: '2rem',
+              display: 'flex',
+              justifyContent: 'flex-end',
+              alignItems: 'center',
+              borderTop: '1px solid var(--surface-border)',
+              paddingTop: '1rem',
+              flexWrap: 'wrap',
+              gap: '0.65rem'
+            }}>
+              {canFreelyNavigate && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    style={{ fontSize: '0.85rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                    onClick={() => changeStatus('MAIN', 1)}
+                    title="사건 진행 현황을 2단계(본조사)로 되돌립니다"
+                  >
+                    <Undo2 size={15} /> 전단계: 2단계(본조사)로 전환
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    style={{ fontSize: '0.85rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                    onClick={() => changeStatus('PRELIMINARY', 0)}
+                    title="사건 진행 현황을 1단계(조사 계획)로 되돌립니다"
+                  >
+                    <Undo2 size={15} /> 1단계(조사 계획)로 복귀
+                  </button>
+                </>
+              )}
+              {canFreelyNavigate && caseData.status !== 'REPORTING' && (
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  style={{ fontSize: '0.85rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                  onClick={() => changeStatus('REPORTING', 2)}
+                  title="사건 진행 현황을 3단계(조사 결과)로 변경합니다"
+                >
+                  <Undo2 size={15} /> 3단계(조사 결과)로 전환
+                </button>
+              )}
+              <button
+                className="btn btn-primary"
+                onClick={() => changeStatus('DISPOSITION', 3)}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem' }}
+              >
+                다음단계: 4단계(처분심의)로 전환 <ArrowRight size={16} />
               </button>
             </div>
           </div>
@@ -715,7 +831,7 @@ export default function CaseDetail() {
         {/* ===================== 4. 처분심의 및 최종 결재 (4단계) ===================== */}
         {activeTab === 3 && (
           <div className="animate-fade-in">
-            <h2 className="card-title">4단계: 처분심의 (위원회 심의의결, 처분결정 및 최종 결재)</h2>
+            <h2 className="card-title">처분심의 (위원회 심의의결, 처분결정 및 최종 결재)</h2>
             
             {/* 1열: 위원회 심의의결 및 처분 입력 */}
             <div className="grid-2" style={{ gap: '1.25rem', marginBottom: '1.25rem' }}>
@@ -809,152 +925,50 @@ export default function CaseDetail() {
               </div>
             </div>
 
-            {/* 상급자(지휘관) 최종 결재 승인란 */}
-            <div className="inner-card" style={{ border: '1px solid rgba(59, 130, 246, 0.35)', marginBottom: '1.25rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                <h3 style={{ margin: 0, color: '#60a5fa', fontSize: '0.98rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <ShieldCheck size={18} /> 상급자(지휘관) 최종 처분 결재 승인
-                </h3>
-                <span style={{
-                  padding: '0.2rem 0.55rem',
-                  borderRadius: '999px',
-                  fontSize: '0.75rem',
-                  fontWeight: 'bold',
-                  background: caseData.finalApprovalStatus === 'APPROVED' ? 'rgba(16, 185, 129, 0.2)' : caseData.finalApprovalStatus === 'PENDING' ? 'rgba(245, 158, 11, 0.2)' : 'rgba(255, 255, 255, 0.08)',
-                  color: caseData.finalApprovalStatus === 'APPROVED' ? 'var(--success)' : caseData.finalApprovalStatus === 'PENDING' ? 'var(--warning)' : 'var(--text-muted)'
-                }}>
-                  {caseData.finalApprovalStatus === 'APPROVED' ? '최종 결재 승인 완료' : caseData.finalApprovalStatus === 'PENDING' ? '결재 대기 중' : '결재 미상신'}
-                </span>
+            {/* 하단 종결 처리 및 재심의 이동 */}
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              borderTop: '1px solid var(--surface-border)',
+              paddingTop: '1.25rem',
+              flexWrap: 'wrap',
+              gap: '0.75rem'
+            }}>
+              <div>
+                <button className="btn btn-outline" onClick={() => setActiveTab(4)} style={{ fontSize: '0.85rem' }}>
+                  처분 불복 시: 재심의로 이동 →
+                </button>
               </div>
 
-              <div className="grid-2" style={{ gap: '0.75rem', marginBottom: '0.65rem' }}>
-                <div>
-                  <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.2rem' }}>최종 결재권자</label>
-                  <input
-                    className="form-input"
-                    style={{ margin: 0, padding: '0.45rem' }}
-                    value={caseData.finalApproverName || '직무감찰단장 대령 박지휘'}
-                    onChange={e => updateCase({ finalApproverName: e.target.value }, '결재권자 변경')}
-                  />
-                </div>
-                <div>
-                  <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.2rem' }}>결재 의견 기술</label>
-                  <input
-                    className="form-input"
-                    style={{ margin: 0, padding: '0.45rem' }}
-                    placeholder="조사 결과 및 처분 양정 검토 의견"
-                    value={caseData.finalApprovalComment || ''}
-                    onChange={e => updateCase({ finalApprovalComment: e.target.value }, '결재 의견 작성')}
-                  />
-                </div>
-              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+                {canFreelyNavigate && caseData.status !== 'DISPOSITION' && (
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    style={{ fontSize: '0.85rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                    onClick={() => changeStatus('DISPOSITION', 3)}
+                    title="사건 진행 현황을 4단계(처분심의)로 변경합니다"
+                  >
+                    <Undo2 size={15} /> 4단계(처분심의)로 전환
+                  </button>
+                )}
 
-              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                {caseData.finalApprovalStatus !== 'APPROVED' ? (
-                  <>
-                    <button
-                      className="btn btn-outline"
-                      style={{ fontSize: '0.8rem', padding: '0.4rem 0.75rem' }}
-                      onClick={() => {
-                        updateCase({
-                          finalApprovalStatus: 'PENDING',
-                          finalApprovalDate: new Date().toISOString().split('T')[0]
-                        }, '최종 처분 결재 상신');
-                        alert('상급자(지휘관)에게 최종 처분 결재가 상신되었습니다.');
-                      }}
-                    >
-                      결재 상신
-                    </button>
-                    <button
-                      className="btn btn-primary"
-                      style={{ background: 'var(--success)', fontSize: '0.8rem', padding: '0.4rem 0.75rem' }}
-                      onClick={() => {
-                        updateCase({
-                          finalApprovalStatus: 'APPROVED',
-                          finalApprovalDate: new Date().toISOString().split('T')[0],
-                          finalApprovalComment: caseData.finalApprovalComment || '조사 결과 및 처분 양정 승인함.'
-                        }, '최종 결재 승인 완료');
-                        alert('상급자 최종 결재 승인이 완료되었습니다. 이제 사건을 최종 종결 처리할 수 있습니다.');
-                      }}
-                    >
-                      상급자 결재 승인 처리
-                    </button>
-                  </>
-                ) : (
-                  <div style={{ color: 'var(--success)', fontWeight: 'bold', fontSize: '0.85rem' }}>
-                    ✓ {caseData.finalApprovalDate} 상급자 최종 결재 승인 완료 ({caseData.finalApproverName || '결재관'})
-                  </div>
+                {caseData.status !== 'ARCHIVED' && (
+                  <button
+                    className="btn btn-primary"
+                    style={{
+                      background: 'var(--danger)',
+                      cursor: 'pointer',
+                      color: 'white',
+                      fontSize: '0.85rem'
+                    }}
+                    onClick={() => changeStatus('ARCHIVED')}
+                  >
+                    <Lock size={16} style={{ marginRight: '0.4rem' }} /> 최종 처분 확정 및 사건 종결 처리
+                  </button>
                 )}
               </div>
-            </div>
-
-            {/* 과거 종결 선례 매트릭스 표 */}
-            <div className="inner-card" style={{ marginBottom: '1.25rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
-                <h3 style={{ margin: 0, fontSize: '0.92rem', color: '#60a5fa' }}>
-                  동일 비위 유형 과거 종결사건 선례 조회 ({caseData.violationType})
-                </h3>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  기록된 선례: {allArchivedCases.filter(c => c.id !== caseData.id).length}건
-                </span>
-              </div>
-              <div style={{ maxHeight: '160px', overflowY: 'auto' }}>
-                <table style={{ width: '100%', fontSize: '0.8rem', borderCollapse: 'collapse' }}>
-                  <thead>
-                    <tr style={{ borderBottom: '1px solid var(--surface-border)', color: 'var(--text-muted)', textAlign: 'left' }}>
-                      <th style={{ padding: '0.4rem' }}>사건번호</th>
-                      <th style={{ padding: '0.4rem' }}>비위유형</th>
-                      <th style={{ padding: '0.4rem' }}>최종처분</th>
-                      <th style={{ padding: '0.4rem' }}>부가금</th>
-                      <th style={{ padding: '0.4rem' }}>처분일자</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {allArchivedCases.filter(c => c.id !== caseData.id).map(ac => {
-                      const isMatch = (ac.violationType || '').includes(caseData.violationType);
-                      return (
-                        <tr
-                          key={ac.id}
-                          style={{
-                            borderBottom: '1px solid rgba(255,255,255,0.05)',
-                            background: isMatch ? 'rgba(59, 130, 246, 0.08)' : 'transparent',
-                          }}
-                        >
-                          <td style={{ padding: '0.4rem', fontWeight: isMatch ? 'bold' : 'normal', color: isMatch ? 'white' : 'var(--text-muted)' }}>
-                            {ac.caseNumber} {isMatch ? '★' : ''}
-                          </td>
-                          <td style={{ padding: '0.4rem', color: isMatch ? '#60a5fa' : 'var(--text-muted)' }}>{ac.violationType}</td>
-                          <td style={{ padding: '0.4rem', color: 'var(--warning)', fontWeight: 'bold' }}>{ac.finalDisposition || '미등록'}</td>
-                          <td style={{ padding: '0.4rem' }}>{ac.penaltyAmount ? `${ac.penaltyAmount.toLocaleString()}원` : '-'}</td>
-                          <td style={{ padding: '0.4rem', color: 'var(--text-muted)' }}>{ac.dispositionDate || '-'}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* 하단 종결 처리 및 재심의 이동 */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--surface-border)', paddingTop: '1.25rem' }}>
-              <button className="btn btn-outline" onClick={() => setActiveTab(4)} style={{ fontSize: '0.85rem' }}>
-                처분 불복 시: 5단계(재심의 신청)로 이동 →
-              </button>
-
-              {caseData.status !== 'ARCHIVED' && (
-                <button
-                  className="btn btn-primary"
-                  style={{
-                    background: caseData.finalApprovalStatus === 'APPROVED' ? 'var(--danger)' : 'rgba(255,255,255,0.1)',
-                    cursor: caseData.finalApprovalStatus === 'APPROVED' ? 'pointer' : 'not-allowed',
-                    color: caseData.finalApprovalStatus === 'APPROVED' ? 'white' : 'var(--text-muted)'
-                  }}
-                  disabled={caseData.finalApprovalStatus !== 'APPROVED'}
-                  onClick={() => changeStatus('ARCHIVED')}
-                >
-                  <Lock size={16} style={{ marginRight: '0.4rem' }} /> 최종 처분 확정 및 사건 종결 처리 {caseData.finalApprovalStatus !== 'APPROVED' ? '(상급자 결재 필요)' : ''}
-                </button>
-              )}
             </div>
           </div>
         )}
@@ -962,7 +976,7 @@ export default function CaseDetail() {
         {/* ===================== 5. 재심의 신청 (5단계) ===================== */}
         {activeTab === 4 && (
           <div className="animate-fade-in">
-            <h2 className="card-title">5단계: 재심의 신청 (처분 이의신청 접수 및 트래킹)</h2>
+            <h2 className="card-title">재심의 신청 (처분 이의신청 접수 및 트래킹)</h2>
             <div className="grid-2" style={{ gap: '1.25rem' }}>
               <div className="inner-card">
                 <h3 style={{ marginBottom: '0.75rem', fontSize: '0.98rem' }}>처분 통보 및 이의신청 기한 트래킹</h3>
@@ -1029,7 +1043,7 @@ export default function CaseDetail() {
         {/* ===================== 6. 재심의 결과 (6단계) ===================== */}
         {activeTab === 5 && (
           <div className="animate-fade-in">
-            <h2 className="card-title">6단계: 재심의 결과 (재심의위원회 심의 및 최종 확정)</h2>
+            <h2 className="card-title">재심의 결과 (재심의위원회 심의 및 최종 확정)</h2>
             <div className="grid-2" style={{ gap: '1.25rem' }}>
               <div className="inner-card">
                 <h3 style={{ marginBottom: '0.75rem', fontSize: '0.98rem' }}>신청 사유 요약</h3>

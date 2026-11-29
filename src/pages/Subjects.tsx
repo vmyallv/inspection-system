@@ -132,7 +132,7 @@ export default function Subjects() {
   return (
     <div>
       <div className="page-header" style={{ marginBottom: '1.5rem' }}>
-        <h1 className="page-title">대상자 관리</h1>
+        <h1 className="page-title">방첩취약인물(대상자별 관찰결과)</h1>
         <p className="page-description">
           조직도 및 검색을 통해 대상자의 인적사항, 과거 처분 이력, 현재 연루 사건 및 참고인 내역을 총괄 조회합니다.
         </p>

@@ -9,6 +9,8 @@ import CaseRegistration from './pages/CaseRegistration';
 import CasesByStage from './pages/CasesByStage';
 import Prevention from './pages/Prevention';
 import Disciplinary from './pages/Disciplinary';
+import Board from './pages/Board';
+import DispositionStatus from './pages/DispositionStatus';
 
 function App() {
   return (
@@ -20,6 +22,8 @@ function App() {
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/prevention" element={<Prevention />} />
           <Route path="/disciplinary" element={<Disciplinary />} />
+          <Route path="/disposition/status" element={<DispositionStatus />} />
+          <Route path="/board" element={<Board />} />
           <Route path="/register" element={<CaseRegistration />} />
           <Route path="/cases" element={<Cases />} />
           <Route path="/cases/stage/:stage" element={<CasesByStage />} />

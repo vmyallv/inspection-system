@@ -5,7 +5,7 @@ export const CASE_STATUS_LABELS: Record<CaseStatus, string> = {
   PRELIMINARY: '1단계(조사 계획)',
   MAIN: '2단계(본조사)',
   REPORTING: '3단계(조사 결과)',
-  DISPOSITION: '4단계(처분심의)',
+  DISPOSITION: '처분심의',
   ARCHIVED: '종결 확정',
 };
 
@@ -217,6 +217,7 @@ export interface Case {
   finalDisposition?: string;
   penaltyAmount?: number;
   dispositionDate?: string;
+  ethicsCommitteeCount?: number;
   appealDeadline?: string;
   appealStatus?: 'NONE' | 'REQUESTED' | 'RESOLVED';
   appealRequestDate?: string;
@@ -278,7 +279,7 @@ const initialCases: Case[] = [
   {
     id: '6', caseNumber: '2026-내부감찰-재정-009', intakeRoute: '내부감찰', departmentCode: '재정',
     subjectId: '6', investigatorId: 'A02', violationType: '공금 횡령 및 회계 부정', incidentDate: '2026-07-20',
-    status: 'DISPOSITION', summary: '부서 운영비 및 특수활동비 허위 영수증 처리 정황 포착',
+    status: 'REPORTING', summary: '부서 운영비 및 특수활동비 허위 영수증 처리 정황 포착',
     preliminaryLogs: [], summons: [], interrogations: [], evidence: [], seizedItems: []
   },
   {
@@ -293,7 +294,6 @@ const initialCases: Case[] = [
     subjectId: '6', investigatorId: 'A02', violationType: '청렴의무 위반 (금품·향응 수수 등)', incidentDate: '2026-02-14',
     status: 'ARCHIVED', summary: '거래업체 명절 선물 및 상품권 부당 수수 건',
     finalDisposition: '중징계(해임)', dispositionDate: '2026-05-20', penaltyAmount: 12000000,
-    appealStatus: 'RESOLVED', appealResult: '원처분 유지', appealRequestDate: '2026-06-05', appealResultDate: '2026-07-10',
     preliminaryLogs: [], summons: [], interrogations: [], evidence: [], seizedItems: []
   },
   {
@@ -308,7 +308,6 @@ const initialCases: Case[] = [
     subjectId: '4', investigatorId: 'A01', violationType: '비밀엄수 위반', incidentDate: '2024-09-05',
     status: 'ARCHIVED', summary: '군사 2급 비밀 취급 인가자 보안 수칙 위반 및 보관 불철',
     finalDisposition: '중징계(정직 1월)', dispositionDate: '2024-11-20', penaltyAmount: 0,
-    appealStatus: 'REQUESTED', appealRequestDate: '2024-12-05',
     preliminaryLogs: [], summons: [], interrogations: [], evidence: [], seizedItems: []
   },
   {

@@ -5,30 +5,62 @@ import {
   LayoutDashboard,
   Users,
   ShieldAlert,
-  Settings,
   ChevronDown,
   ChevronRight,
   FileText,
   ShieldCheck,
   Scale,
+  Briefcase,
+  ClipboardCheck,
+  FileCheck2,
+  FolderSearch,
+  Gavel,
+  MessageSquare,
+  UserCog,
 } from 'lucide-react';
 
 const CASE_STAGES = [
   { label: '1. 조사 계획', path: '/cases/stage/1' },
   { label: '2. 본조사(증거/출석)', path: '/cases/stage/2' },
   { label: '3. 조사 결과', path: '/cases/stage/3' },
-  { label: '4. 처분심의', path: '/cases/stage/4' },
-  { label: '5. 재심의 신청', path: '/cases/stage/5' },
-  { label: '6. 재심의 결과', path: '/cases/stage/6' },
+];
+
+const DISPOSITION_MENUS = [
+  { label: '1. 처분심의', path: '/cases/stage/4' },
+  { label: '2. 처분 재심의', path: '/cases/stage/5' },
+  { label: '3. 처분 결과', path: '/disposition/status' },
 ];
 
 export default function Sidebar() {
   const location = useLocation();
-  const [casesOpen, setCasesOpen] = useState(
-    location.pathname.startsWith('/cases') || location.pathname === '/register'
-  );
 
-  const isCasesActive = location.pathname.startsWith('/cases') || location.pathname === '/register';
+  const isJobInspectionActive =
+    location.pathname === '/dashboard' ||
+    location.pathname === '/cases' ||
+    location.pathname.startsWith('/cases/stage/1') ||
+    location.pathname.startsWith('/cases/stage/2') ||
+    location.pathname.startsWith('/cases/stage/3') ||
+    location.pathname === '/register' ||
+    location.pathname === '/prevention' ||
+    location.pathname === '/disciplinary' ||
+    location.pathname === '/subjects';
+
+  const isCasesActive =
+    location.pathname === '/cases' ||
+    location.pathname.startsWith('/cases/stage/1') ||
+    location.pathname.startsWith('/cases/stage/2') ||
+    location.pathname.startsWith('/cases/stage/3') ||
+    location.pathname === '/register';
+
+  const isDispositionActive =
+    location.pathname.startsWith('/cases/stage/4') ||
+    location.pathname.startsWith('/cases/stage/5') ||
+    location.pathname.startsWith('/cases/stage/6') ||
+    location.pathname === '/disposition/status';
+
+  const [jobInspectionOpen, setJobInspectionOpen] = useState(isJobInspectionActive);
+  const [casesOpen, setCasesOpen] = useState(isCasesActive);
+  const [dispositionOpen, setDispositionOpen] = useState(isDispositionActive);
 
   return (
     <aside className="sidebar">
@@ -63,75 +95,208 @@ export default function Sidebar() {
       </Link>
 
       <nav className="nav-links">
-
-        {/* 직무감찰 현황 (종결사건 통합 매트릭스) */}
-        <Link to="/dashboard" className={`nav-link ${location.pathname === '/dashboard' ? 'active' : ''}`}>
-          <LayoutDashboard size={20} />
-          직무감찰 현황
+        {/* 1. 종합감사 */}
+        <Link to="/audit/comprehensive" className={`nav-link ${location.pathname === '/audit/comprehensive' ? 'active' : ''}`}>
+          <ClipboardCheck size={20} />
+          종합감사
         </Link>
 
-        {/* 감찰조사 진행관리 (아코디언) */}
+        {/* 2. 일상감사 */}
+        <Link to="/audit/daily" className={`nav-link ${location.pathname === '/audit/daily' ? 'active' : ''}`}>
+          <FileCheck2 size={20} />
+          일상감사
+        </Link>
+
+        {/* 3. 특정ㆍ성과ㆍ복무감사 */}
+        <Link to="/audit/special" className={`nav-link ${location.pathname === '/audit/special' ? 'active' : ''}`}>
+          <FolderSearch size={20} />
+          특정ㆍ성과ㆍ복무감사
+        </Link>
+
+        {/* 4. 직무감찰 (특정ㆍ성과ㆍ복무감사 아래로 이동) */}
         <div>
           <button
-            onClick={() => setCasesOpen(!casesOpen)}
-            className={`nav-link ${isCasesActive ? 'active' : ''}`}
-            style={{ width: '100%', background: 'transparent', border: 'none', cursor: 'pointer', justifyContent: 'space-between', textAlign: 'left' }}
+            onClick={() => setJobInspectionOpen(!jobInspectionOpen)}
+            className={`nav-link ${isJobInspectionActive ? 'active' : ''}`}
+            style={{
+              width: '100%',
+              background: 'transparent',
+              border: 'none',
+              cursor: 'pointer',
+              justifyContent: 'space-between',
+              textAlign: 'left',
+              fontSize: 'inherit',
+              fontWeight: 'inherit',
+              fontFamily: 'inherit',
+            }}
           >
             <span style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <ShieldAlert size={20} />
-              감찰조사 진행관리
+              <Briefcase size={20} />
+              직무감찰
             </span>
-            {casesOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+            {jobInspectionOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
           </button>
 
-          {casesOpen && (
-            <div style={{ marginLeft: '1.5rem', marginTop: '0.25rem', display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+          {jobInspectionOpen && (
+            <div style={{ marginLeft: '1.1rem', marginTop: '0.25rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+              {/* 직무감찰 현황 */}
               <Link
-                to="/cases"
-                className={`nav-link ${location.pathname === '/cases' ? 'active' : ''}`}
-                style={{ fontSize: '0.85rem', padding: '0.4rem 0.75rem' }}
+                to="/dashboard"
+                className={`nav-link ${location.pathname === '/dashboard' ? 'active' : ''}`}
+                style={{ fontSize: '0.88rem', padding: '0.45rem 0.75rem' }}
               >
-                <FileText size={15} /> 사건 목록 전체
+                <LayoutDashboard size={17} />
+                직무감찰 현황
               </Link>
-              {CASE_STAGES.map((stage) => (
-                <Link
-                  key={stage.label}
-                  to={stage.path}
-                  className={`nav-link ${location.pathname === stage.path ? 'active' : ''}`}
-                  style={{ fontSize: '0.82rem', padding: '0.35rem 0.75rem' }}
+
+              {/* 감찰조사 진행관리 (1~3단계) */}
+              <div>
+                <button
+                  onClick={() => setCasesOpen(!casesOpen)}
+                  className={`nav-link ${isCasesActive ? 'active' : ''}`}
+                  style={{
+                    width: '100%',
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                    justifyContent: 'space-between',
+                    textAlign: 'left',
+                    fontSize: '0.88rem',
+                    padding: '0.45rem 0.75rem',
+                  }}
                 >
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--primary)', display: 'inline-block', marginRight: '0.4rem', flexShrink: 0 }} />
-                  {stage.label}
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                    <ShieldAlert size={17} />
+                    감찰조사 진행관리
+                  </span>
+                  {casesOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                </button>
+
+                {casesOpen && (
+                  <div style={{ marginLeft: '1.25rem', marginTop: '0.2rem', display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+                    <Link
+                      to="/cases"
+                      className={`nav-link ${location.pathname === '/cases' ? 'active' : ''}`}
+                      style={{ fontSize: '0.82rem', padding: '0.35rem 0.75rem' }}
+                    >
+                      <FileText size={14} /> 사건 목록 전체
+                    </Link>
+                    {CASE_STAGES.map(stage => (
+                      <Link
+                        key={stage.label}
+                        to={stage.path}
+                        className={`nav-link ${location.pathname === stage.path ? 'active' : ''}`}
+                        style={{ fontSize: '0.8rem', padding: '0.32rem 0.75rem' }}
+                      >
+                        <span
+                          style={{
+                            width: '6px',
+                            height: '6px',
+                            borderRadius: '50%',
+                            background: 'var(--primary)',
+                            display: 'inline-block',
+                            marginRight: '0.4rem',
+                            flexShrink: 0,
+                          }}
+                        />
+                        {stage.label}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* 예방 감찰 */}
+              <Link
+                to="/prevention"
+                className={`nav-link ${location.pathname === '/prevention' ? 'active' : ''}`}
+                style={{ fontSize: '0.88rem', padding: '0.45rem 0.75rem' }}
+              >
+                <ShieldCheck size={17} color="#10b981" />
+                예방 감찰
+              </Link>
+
+              {/* 방첩취약인물(대상자별 관찰결과) */}
+              <Link
+                to="/subjects"
+                className={`nav-link ${location.pathname === '/subjects' ? 'active' : ''}`}
+                style={{ fontSize: '0.88rem', padding: '0.45rem 0.75rem' }}
+              >
+                <Users size={17} />
+                방첩취약인물(대상자별 관찰결과)
+              </Link>
+            </div>
+          )}
+        </div>
+
+        {/* 5. 감찰ㆍ감사 처분 (4~6번 + 처분현황 독립 메뉴) */}
+        <div>
+          <button
+            onClick={() => setDispositionOpen(!dispositionOpen)}
+            className={`nav-link ${isDispositionActive ? 'active' : ''}`}
+            style={{
+              width: '100%',
+              background: 'transparent',
+              border: 'none',
+              cursor: 'pointer',
+              justifyContent: 'space-between',
+              textAlign: 'left',
+              fontSize: 'inherit',
+              fontWeight: 'inherit',
+              fontFamily: 'inherit',
+            }}
+          >
+            <span style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+              <Gavel size={20} />
+              감찰ㆍ감사 처분
+            </span>
+            {dispositionOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+          </button>
+
+          {dispositionOpen && (
+            <div style={{ marginLeft: '1.5rem', marginTop: '0.25rem', display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+              {DISPOSITION_MENUS.map(item => (
+                <Link
+                  key={item.label}
+                  to={item.path}
+                  className={`nav-link ${location.pathname === item.path ? 'active' : ''}`}
+                  style={{ fontSize: '0.84rem', padding: '0.38rem 0.75rem' }}
+                >
+                  <span
+                    style={{
+                      width: '6px',
+                      height: '6px',
+                      borderRadius: '50%',
+                      background: 'var(--primary)',
+                      display: 'inline-block',
+                      marginRight: '0.4rem',
+                      flexShrink: 0,
+                    }}
+                  />
+                  {item.label}
                 </Link>
               ))}
             </div>
           )}
         </div>
 
-        {/* 예방 감찰 */}
-        <Link to="/prevention" className={`nav-link ${location.pathname === '/prevention' ? 'active' : ''}`}>
-          <ShieldCheck size={20} color="#10b981" />
-          예방 감찰
-        </Link>
-
-        {/* 징계 현황 */}
+        {/* 징계 현황 (감찰ㆍ감사 처분 아래 메인 메뉴) */}
         <Link to="/disciplinary" className={`nav-link ${location.pathname === '/disciplinary' ? 'active' : ''}`}>
           <Scale size={20} color="#f59e0b" />
           징계 현황
         </Link>
 
-        {/* 대상자 관리 */}
-        <Link to="/subjects" className={`nav-link ${location.pathname === '/subjects' ? 'active' : ''}`}>
-          <Users size={20} />
-          대상자 관리
+        {/* 6. 게시판 */}
+        <Link to="/board" className={`nav-link ${location.pathname === '/board' ? 'active' : ''}`}>
+          <MessageSquare size={20} />
+          게시판
         </Link>
 
-        {/* 시스템 설정 */}
-        <Link to="/settings" className={`nav-link ${location.pathname === '/settings' ? 'active' : ''}`}>
-          <Settings size={20} />
-          시스템 설정
+        {/* 7. 업무권한관리 */}
+        <Link to="/permissions" className={`nav-link ${location.pathname === '/permissions' ? 'active' : ''}`}>
+          <UserCog size={20} />
+          업무권한관리
         </Link>
-
       </nav>
 
       <div style={{ marginTop: 'auto', padding: '1rem', background: 'rgba(255, 255, 255, 0.05)', borderRadius: '0.75rem' }}>
