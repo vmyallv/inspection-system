@@ -91,7 +91,7 @@ export default function Sidebar() {
             borderRadius: '50%',
           }}
         />
-        감찰ㆍ감사정보 시스템
+        감찰ㆍ감사 정보시스템
       </Link>
 
       <nav className="nav-links">
