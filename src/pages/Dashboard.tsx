@@ -15,7 +15,6 @@ import {
   RotateCcw,
   Download,
   ArrowUpDown,
-  Check,
   ChevronRight,
 } from 'lucide-react';
 
@@ -50,31 +49,21 @@ export default function Dashboard() {
     ? data.cases.filter(c => c.status !== 'ARCHIVED')
     : data.cases.filter(c => c.status !== 'ARCHIVED' && c.incidentDate?.startsWith(selectedYear));
 
-  const totalActiveCases = data.cases.filter(c => c.status !== 'ARCHIVED').length;
+  const activeCasesAll = data.cases.filter(c => c.status !== 'ARCHIVED');
+  const totalActiveCases = activeCasesAll.length;
   const totalArchivedCases = data.cases.filter(c => c.status === 'ARCHIVED').length;
-  const intakeCases = data.cases.filter(c => c.status === 'INTAKE').length;
+  const stage1Cases = data.cases.filter(c => c.status === 'INTAKE' || c.status === 'PRELIMINARY').length;
+  const stage2Cases = data.cases.filter(c => c.status === 'MAIN').length;
+  const stage3Cases = data.cases.filter(c => c.status === 'REPORTING').length;
+  const dispositionCases = data.cases.filter(c => c.status === 'DISPOSITION').length;
 
   // 종결사건 전체 목록
   const archivedCasesList = data.cases.filter(c => c.status === 'ARCHIVED');
-
-  // 종결사건 비위유형 고유 목록
-  const uniqueViolations = Array.from(
-    new Set(archivedCasesList.flatMap(c => (c.violationType || '').split(',').map(s => s.trim())).filter(Boolean))
-  );
 
   // 종결사건 연도 고유 목록
   const uniqueArchiveYears = Array.from(
     new Set(archivedCasesList.map(c => (c.dispositionDate || c.incidentDate || '').substring(0, 4)).filter(Boolean))
   ).sort().reverse();
-
-  // 비위유형 토글 핸들러
-  const toggleViolation = (v: string) => {
-    if (selectedViolations.includes(v)) {
-      setSelectedViolations(selectedViolations.filter(item => item !== v));
-    } else {
-      setSelectedViolations([...selectedViolations, v]);
-    }
-  };
 
   // 필터 초기화
   const resetFilters = () => {
@@ -123,14 +112,10 @@ export default function Dashboard() {
     let matchDisposition = true;
     if (dispositionFilter && dispositionFilter !== 'ALL') {
       const disp = c.finalDisposition || '';
-      if (dispositionFilter === 'HEAVY') {
-        matchDisposition = disp.includes('중징계');
-      } else if (dispositionFilter === 'LIGHT') {
-        matchDisposition = disp.includes('경징계');
-      } else if (dispositionFilter === 'WARNING') {
-        matchDisposition = disp.includes('경고') || disp.includes('주의');
-      } else if (dispositionFilter === 'EXONERATED') {
+      if (dispositionFilter === 'EXONERATED') {
         matchDisposition = disp.includes('혐의없음') || disp.includes('면책');
+      } else {
+        matchDisposition = disp.includes(dispositionFilter);
       }
     }
 
@@ -229,62 +214,70 @@ export default function Dashboard() {
         <div>
           <h1 className="page-title">직무감찰 현황</h1>
           <p className="page-description">
-            진행 중인 직무감찰 사건 및 종결사건 데이터베이스 매트릭스를 통합 관리하고 검색합니다.
+            진행 중인 직무감찰 사건 및 종결사건 현황을 통합 관리하고 검색합니다.
           </p>
         </div>
       </div>
 
       {/* 효율적이고 컴팩트한 상단 요약 통계 바 */}
-      <div className="grid-5" style={{ marginBottom: '1.5rem' }}>
-        <div className="card stat-card">
-          <div className="stat-icon" style={{ background: 'rgba(239, 68, 68, 0.15)', color: 'var(--danger)' }}>
-            <Activity size={18} />
-          </div>
-          <div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>진행기한 임박 사건</div>
-            <div style={{ fontSize: '1.35rem', fontWeight: '700', lineHeight: 1.2, color: 'var(--danger)' }}>
-              1건
-            </div>
-          </div>
-        </div>
-
-        <div className="card stat-card">
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: '0.85rem', marginBottom: '1.5rem' }}>
+        <div className="card stat-card" style={{ padding: '0.85rem' }}>
           <div className="stat-icon" style={{ background: 'rgba(59, 130, 246, 0.15)', color: 'var(--primary)' }}>
             <ShieldAlert size={18} />
           </div>
           <div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>진행 중 사건 (전체)</div>
-            <div style={{ fontSize: '1.35rem', fontWeight: '700', lineHeight: 1.2 }}>{totalActiveCases}건</div>
+            <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>진행 중 사건</div>
+            <div style={{ fontSize: '1.3rem', fontWeight: '700', lineHeight: 1.2, color: 'var(--primary)' }}>{totalActiveCases}건</div>
           </div>
         </div>
 
-        <div className="card stat-card">
+        <div className="card stat-card" style={{ padding: '0.85rem', cursor: 'pointer' }} onClick={() => navigate('/cases/stage/1')}>
+          <div className="stat-icon" style={{ background: 'rgba(139, 92, 246, 0.15)', color: '#8b5cf6' }}>
+            <FileText size={18} />
+          </div>
+          <div>
+            <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>1. 조사 계획</div>
+            <div style={{ fontSize: '1.3rem', fontWeight: '700', lineHeight: 1.2 }}>{stage1Cases}건</div>
+          </div>
+        </div>
+
+        <div className="card stat-card" style={{ padding: '0.85rem', cursor: 'pointer' }} onClick={() => navigate('/cases/stage/2')}>
+          <div className="stat-icon" style={{ background: 'rgba(245, 158, 11, 0.15)', color: 'var(--warning)' }}>
+            <Activity size={18} />
+          </div>
+          <div>
+            <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>2. 본조사</div>
+            <div style={{ fontSize: '1.3rem', fontWeight: '700', lineHeight: 1.2 }}>{stage2Cases}건</div>
+          </div>
+        </div>
+
+        <div className="card stat-card" style={{ padding: '0.85rem', cursor: 'pointer' }} onClick={() => navigate('/cases/stage/3')}>
           <div className="stat-icon" style={{ background: 'rgba(16, 185, 129, 0.15)', color: 'var(--success)' }}>
             <Users size={18} />
           </div>
           <div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>출석 예정자</div>
-            <div style={{ fontSize: '1.35rem', fontWeight: '700', lineHeight: 1.2 }}>2명</div>
+            <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>3. 조사 결과</div>
+            <div style={{ fontSize: '1.3rem', fontWeight: '700', lineHeight: 1.2 }}>{stage3Cases}건</div>
           </div>
         </div>
 
-        <div className="card stat-card">
-          <div className="stat-icon" style={{ background: 'rgba(245, 158, 11, 0.15)', color: 'var(--warning)' }}>
+        <div className="card stat-card" style={{ padding: '0.85rem', cursor: 'pointer' }} onClick={() => navigate('/cases/stage/4')}>
+          <div className="stat-icon" style={{ background: 'rgba(99, 102, 241, 0.15)', color: '#6366f1' }}>
             <FileText size={18} />
           </div>
           <div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>1단계 사건 등록</div>
-            <div style={{ fontSize: '1.35rem', fontWeight: '700', lineHeight: 1.2 }}>{intakeCases}건</div>
+            <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>처분 심의</div>
+            <div style={{ fontSize: '1.3rem', fontWeight: '700', lineHeight: 1.2, color: '#6366f1' }}>{dispositionCases}건</div>
           </div>
         </div>
 
-        <div className="card stat-card">
+        <div className="card stat-card" style={{ padding: '0.85rem' }}>
           <div className="stat-icon" style={{ background: 'rgba(148, 163, 184, 0.15)', color: 'var(--text-muted)' }}>
             <Archive size={18} />
           </div>
           <div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>종결 및 처분 완료</div>
-            <div style={{ fontSize: '1.35rem', fontWeight: '700', lineHeight: 1.2 }}>{totalArchivedCases}건</div>
+            <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>종결 및 처분 완료</div>
+            <div style={{ fontSize: '1.3rem', fontWeight: '700', lineHeight: 1.2 }}>{totalArchivedCases}건</div>
           </div>
         </div>
       </div>
@@ -297,7 +290,7 @@ export default function Dashboard() {
               <ShieldAlert size={19} color="var(--primary)" /> 진행 중인 직무감찰 사건 목록
             </h2>
             <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-              현재 1단계(사건 등록)부터 5단계(처분심의)까지 조사 진행 중인 사건입니다. (총 {filteredActiveCases.length}건)
+              현재 1단계(조사 계획)부터 처분심의까지 조사 진행 중인 사건입니다. (총 {filteredActiveCases.length}건)
             </span>
           </div>
 
@@ -384,7 +377,22 @@ export default function Dashboard() {
                       <td style={{ fontWeight: '600', padding: '0.7rem', color: 'var(--text-main)' }}>{c.caseNumber}</td>
                       <td style={{ fontSize: '0.82rem', color: 'var(--text-muted)', padding: '0.7rem' }}>{c.incidentDate}</td>
                       <td style={{ padding: '0.7rem' }}>
-                        <strong>{subject?.name}</strong> <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>({subject?.affiliation} · {subject?.rank})</span>
+                        {c.inspectionType === '직무감찰' && c.hasTargetPersons === false ? (
+                          <>
+                            <strong style={{ color: '#64748b' }}>대상자 없음</strong>{' '}
+                            <span style={{ fontSize: '0.78rem', color: '#8b5cf6' }}>({c.targetDepartment || c.departmentCode})</span>
+                          </>
+                        ) : c.targetPersonNames ? (
+                          <>
+                            <strong>{c.targetPersonNames}</strong>{' '}
+                            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>({c.targetDepartment || c.departmentCode || c.intakeRoute})</span>
+                          </>
+                        ) : (
+                          <>
+                            <strong>{subject?.name || '미등록'}</strong>{' '}
+                            {subject && <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>({subject.affiliation} · {subject.rank})</span>}
+                          </>
+                        )}
                       </td>
                       <td style={{ padding: '0.7rem', whiteSpace: 'nowrap' }}>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', alignItems: 'center' }}>
@@ -439,7 +447,7 @@ export default function Dashboard() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '1rem' }}>
           <div>
             <h2 className="card-title" style={{ margin: 0, fontSize: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#0f172a' }}>
-              <Archive size={22} color="var(--primary)" /> 종결사건 데이터베이스 매트릭스
+              <Archive size={22} color="var(--primary)" /> 종결사건 현황
             </h2>
             <p className="page-description" style={{ margin: 0, marginTop: '0.25rem' }}>
               모든 조사가 종결되고 최종 처분이 확정된 사건 기록입니다. 사람, 비위 유형, 처분 결과 등으로 정밀 검색할 수 있습니다.
@@ -567,69 +575,6 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* 비위 유형 복수 선택 칩 바 */}
-          <div style={{ marginBottom: '0.85rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
-              <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                비위 유형 (복수 선택 가능): {selectedViolations.length > 0 ? <strong style={{ color: 'var(--primary)' }}>{selectedViolations.length}개 선택됨</strong> : <span style={{ color: 'var(--text-muted)' }}>전체 선택</span>}
-              </label>
-              {selectedViolations.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedViolations([])}
-                  style={{ background: 'transparent', border: 'none', color: 'var(--danger)', fontSize: '0.75rem', cursor: 'pointer' }}
-                >
-                  선택 초기화
-                </button>
-              )}
-            </div>
-            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={() => setSelectedViolations([])}
-                style={{
-                  padding: '0.28rem 0.65rem',
-                  borderRadius: '0.35rem',
-                  border: `1px solid ${selectedViolations.length === 0 ? 'var(--primary)' : '#cbd5e1'}`,
-                  background: selectedViolations.length === 0 ? 'var(--primary)' : '#ffffff',
-                  color: selectedViolations.length === 0 ? '#ffffff' : '#334155',
-                  fontSize: '0.78rem',
-                  cursor: 'pointer',
-                  fontWeight: selectedViolations.length === 0 ? 'bold' : '500',
-                }}
-              >
-                전체
-              </button>
-              {uniqueViolations.map(v => {
-                const isSelected = selectedViolations.includes(v);
-                return (
-                  <button
-                    type="button"
-                    key={v}
-                    onClick={() => toggleViolation(v)}
-                    style={{
-                      padding: '0.28rem 0.65rem',
-                      borderRadius: '0.35rem',
-                      border: `1px solid ${isSelected ? '#2563eb' : '#cbd5e1'}`,
-                      background: isSelected ? '#eff6ff' : '#ffffff',
-                      color: isSelected ? '#1d4ed8' : '#334155',
-                      fontSize: '0.78rem',
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.3rem',
-                      fontWeight: isSelected ? 'bold' : '500',
-                      transition: 'all 0.15s',
-                    }}
-                  >
-                    {isSelected && <Check size={12} />}
-                    {v}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
           {/* 3행: 처분결과 / 연도 / 재심의 드롭다운 필터 */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.65rem' }}>
             <div>
@@ -641,9 +586,14 @@ export default function Dashboard() {
                 onChange={e => setDispositionFilter(e.target.value)}
               >
                 <option value="ALL">전체 처분유형</option>
-                <option value="HEAVY">중징계 (파면·해임·정직)</option>
-                <option value="LIGHT">경징계 (감봉·견책)</option>
-                <option value="WARNING">경고 / 주의</option>
+                <option value="파면">파면</option>
+                <option value="해임">해임</option>
+                <option value="강등">강등</option>
+                <option value="정직">정직</option>
+                <option value="감봉">감봉</option>
+                <option value="견책">견책</option>
+                <option value="경고">경고</option>
+                <option value="주의">주의</option>
                 <option value="EXONERATED">혐의없음 / 면책</option>
               </select>
             </div>

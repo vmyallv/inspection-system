@@ -9,9 +9,7 @@ import {
   Download,
   RotateCcw,
   CheckCircle,
-  Users,
-  ClipboardList,
-  AlertTriangle,
+  Paperclip,
 } from 'lucide-react';
 
 const RISK_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
@@ -36,6 +34,8 @@ export default function Prevention() {
   const [actRisk, setActRisk] = useState<'정상' | '관심' | '주의' | '중점관리'>('관심');
   const [actInspector, setActInspector] = useState('김감찰관');
   const [actContent, setActContent] = useState('');
+  const [actAttachment, setActAttachment] = useState('');
+  const [showOrgPicker, setShowOrgPicker] = useState(false);
 
   useEffect(() => {
     refreshData();
@@ -58,34 +58,24 @@ export default function Prevention() {
       return;
     }
 
+    const finalContent = actAttachment
+      ? `${actContent.trim()}\n\n[첨부 파일] ${actAttachment}`
+      : actContent;
+
     addPreventionLog({
       subjectId: targetSubjectId,
       date: actDate,
       riskLevel: actRisk,
       inspector: actInspector || '담당감찰관',
-      content: actContent,
+      content: finalContent,
     });
 
     setActContent('');
+    setActAttachment('');
     setShowForm(false);
     refreshData();
     alert('예방감찰 내용이 성공적으로 등록되었습니다.');
   };
-
-  // 통계 집계
-  const totalLogsCount = logs.length;
-  const criticalCount = subjects.filter(s => {
-    const sLogs = logs.filter(l => l.subjectId === s.id);
-    return sLogs.length > 0 && sLogs[0].riskLevel === '중점관리';
-  }).length;
-  const warningCount = subjects.filter(s => {
-    const sLogs = logs.filter(l => l.subjectId === s.id);
-    return sLogs.length > 0 && sLogs[0].riskLevel === '주의';
-  }).length;
-  const normalCount = subjects.filter(s => {
-    const sLogs = logs.filter(l => l.subjectId === s.id);
-    return sLogs.length === 0 || sLogs[0].riskLevel === '정상' || sLogs[0].riskLevel === '관심';
-  }).length;
 
   // 필터링
   const filteredLogs = logs.filter(l => {
@@ -175,49 +165,6 @@ export default function Prevention() {
         </div>
       </div>
 
-      {/* 상단 통계 카드 */}
-      <div className="grid-4" style={{ marginBottom: '1.25rem' }}>
-        <div className="card stat-card" style={{ padding: '1rem' }}>
-          <div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>총 예방감찰 기록</div>
-            <div style={{ fontSize: '1.4rem', fontWeight: 'bold', color: 'var(--text-main)', marginTop: '0.2rem' }}>
-              {totalLogsCount}건
-            </div>
-          </div>
-          <ClipboardList size={28} color="var(--primary)" style={{ opacity: 0.8 }} />
-        </div>
-
-        <div className="card stat-card" style={{ padding: '1rem', borderLeft: '3px solid var(--danger)' }}>
-          <div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>중점관리 대상 인원</div>
-            <div style={{ fontSize: '1.4rem', fontWeight: 'bold', color: 'var(--danger)', marginTop: '0.2rem' }}>
-              {criticalCount}명
-            </div>
-          </div>
-          <AlertTriangle size={28} color="var(--danger)" style={{ opacity: 0.8 }} />
-        </div>
-
-        <div className="card stat-card" style={{ padding: '1rem', borderLeft: '3px solid var(--warning)' }}>
-          <div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>주의 관리 대상 인원</div>
-            <div style={{ fontSize: '1.4rem', fontWeight: 'bold', color: 'var(--warning)', marginTop: '0.2rem' }}>
-              {warningCount}명
-            </div>
-          </div>
-          <Users size={28} color="var(--warning)" style={{ opacity: 0.8 }} />
-        </div>
-
-        <div className="card stat-card" style={{ padding: '1rem', borderLeft: '3px solid var(--success)' }}>
-          <div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>정상·관심 관리 인원</div>
-            <div style={{ fontSize: '1.4rem', fontWeight: 'bold', color: 'var(--success)', marginTop: '0.2rem' }}>
-              {normalCount}명
-            </div>
-          </div>
-          <ShieldCheck size={28} color="var(--success)" style={{ opacity: 0.8 }} />
-        </div>
-      </div>
-
       {/* 신규 예방활동 등록 폼 (활동구분 및 후속조치 계획 제거, '예방감찰 내용'으로 통일) */}
       {showForm && (
         <div className="card" style={{
@@ -231,23 +178,95 @@ export default function Prevention() {
           </h3>
           <form onSubmit={handleAddLog} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
             <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr 1fr 1fr', gap: '0.75rem' }}>
-              <div>
+              <div style={{ position: 'relative' }}>
                 <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>
-                  대상자 선택 *
+                  대상자 선택 (조직도) *
                 </label>
-                <select
-                  className="form-input"
-                  value={targetSubjectId}
-                  onChange={e => setTargetSubjectId(e.target.value)}
-                  required
-                  style={{ margin: 0 }}
-                >
-                  {subjects.map(s => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.rank} · {s.affiliation} · {s.militaryId})
-                    </option>
-                  ))}
-                </select>
+                <div style={{ display: 'flex', gap: '0.4rem' }}>
+                  <input
+                    type="text"
+                    className="form-input"
+                    readOnly
+                    value={(() => {
+                      const sel = subjects.find(s => s.id === targetSubjectId);
+                      return sel ? `${sel.name} (${sel.rank} · ${sel.affiliation})` : '대상자를 선택하세요';
+                    })()}
+                    onClick={() => setShowOrgPicker(!showOrgPicker)}
+                    style={{ margin: 0, cursor: 'pointer', background: '#ffffff' }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => setShowOrgPicker(!showOrgPicker)}
+                    style={{ whiteSpace: 'nowrap', fontSize: '0.8rem', padding: '0.45rem 0.75rem' }}
+                  >
+                    {showOrgPicker ? '닫기' : '조직도 선택'}
+                  </button>
+                </div>
+
+                {showOrgPicker && (
+                  <div style={{
+                    position: 'absolute',
+                    top: '100%',
+                    left: 0,
+                    right: 0,
+                    marginTop: '0.35rem',
+                    maxHeight: '240px',
+                    overflowY: 'auto',
+                    background: '#ffffff',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '0.5rem',
+                    boxShadow: '0 10px 25px rgba(0,0,0,0.15)',
+                    zIndex: 50,
+                    padding: '0.6rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.5rem',
+                  }}>
+                    {Array.from(new Set(subjects.map(s => s.affiliation))).map(dept => (
+                      <div key={dept}>
+                        <div style={{
+                          fontSize: '0.75rem',
+                          fontWeight: 'bold',
+                          color: 'var(--primary)',
+                          padding: '0.2rem 0.4rem',
+                          background: '#eff6ff',
+                          borderRadius: '0.25rem',
+                          marginBottom: '0.3rem',
+                        }}>
+                          {dept}
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', paddingLeft: '0.4rem' }}>
+                          {subjects.filter(s => s.affiliation === dept).map(s => (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={() => {
+                                setTargetSubjectId(s.id);
+                                setShowOrgPicker(false);
+                              }}
+                              style={{
+                                textAlign: 'left',
+                                padding: '0.4rem 0.6rem',
+                                borderRadius: '0.35rem',
+                                border: targetSubjectId === s.id ? '1px solid var(--primary)' : '1px solid #e2e8f0',
+                                background: targetSubjectId === s.id ? '#eff6ff' : '#ffffff',
+                                color: '#0f172a',
+                                fontSize: '0.82rem',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                              }}
+                            >
+                              <span><strong>{s.name}</strong> ({s.rank})</span>
+                              <span style={{ color: '#64748b', fontSize: '0.75rem' }}>{s.militaryId}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div>
@@ -302,13 +321,45 @@ export default function Prevention() {
               </label>
               <textarea
                 className="form-input"
-                rows={3}
+                rows={7}
                 value={actContent}
                 onChange={e => setActContent(e.target.value)}
                 placeholder="예방감찰 내용, 면담 요지, 직무 점검 결과 및 사전 지도 사항을 구체적으로 기술하세요."
                 required
-                style={{ margin: 0, resize: 'vertical' }}
+                style={{ margin: 0, resize: 'vertical', minHeight: '160px', lineHeight: 1.5 }}
               />
+            </div>
+
+            <div>
+              <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>
+                첨부 파일 (선택)
+              </label>
+              <input
+                type="file"
+                id="prevention-file-input"
+                style={{ display: 'none' }}
+                onChange={e => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const sizeStr = file.size < 1024 * 1024
+                    ? `${Math.max(1, Math.round(file.size / 1024))}KB`
+                    : `${(file.size / (1024 * 1024)).toFixed(1)}MB`;
+                  setActAttachment(`${file.name} (${sizeStr})`);
+                }}
+              />
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => document.getElementById('prevention-file-input')?.click()}
+                  style={{ fontSize: '0.82rem', padding: '0.4rem 0.8rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                >
+                  <Paperclip size={14} /> 파일 선택...
+                </button>
+                <span style={{ fontSize: '0.82rem', color: actAttachment ? 'var(--primary)' : '#64748b' }}>
+                  {actAttachment || '선택된 파일 없음'}
+                </span>
+              </div>
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.25rem' }}>

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import mainBannerImg from '../assets/main-banner.jpg';
+import mainBannerImg from '../assets/main-banner.webp';
 
 export default function Home() {
   return (

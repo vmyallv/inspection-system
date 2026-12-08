@@ -49,10 +49,11 @@ body {
 /* Layout */
 .app-container {
   display: flex;
+  align-items: stretch;
   min-width: 1280px;
   width: 100%;
   min-height: 100vh;
-  background: #f1f5f9;
+  background: linear-gradient(90deg, #0f172a 0, #0f172a var(--sidebar-width), #f1f5f9 var(--sidebar-width), #f1f5f9 100%);
 }
 
 .sidebar {
@@ -64,10 +65,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 2rem;
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  overflow-y: auto;
+  min-height: 100vh;
+  align-self: stretch;
   z-index: 10;
   box-shadow: 4px 0 20px rgba(0, 0, 0, 0.15);
 }

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { loadDb, saveCases, addAuditLog } from '../mockDb';
 import type { Case, Subject, CaseStatus } from '../mockDb';
 import {
@@ -10,6 +10,7 @@ import {
   Archive,
   FolderPlus,
   Briefcase,
+  Trash2,
 } from 'lucide-react';
 
 const STAGE_CONFIG: Record<string, {
@@ -30,7 +31,7 @@ const STAGE_CONFIG: Record<string, {
   },
   '2': {
     status: 'MAIN',
-    title: '2단계 · 본조사(증거/출석)',
+    title: '2단계 · 본조사',
     description: '피조사자 출석 요구, 문답서·진술조서 작성, 디지털 증거물 수집 및 등록이 진행되는 단계입니다.',
     color: '#3b82f6',
     icon: <Shield size={22} />,
@@ -48,7 +49,10 @@ const STAGE_CONFIG: Record<string, {
     description: '처분심의위원회 운영, 심의 의결 및 징계 양정 검토가 진행되는 화면입니다.',
     color: '#6366f1',
     icon: <ClipboardCheck size={22} />,
-    filterFn: (c) => (c.intakeRoute === '감찰 처분' || c.intakeRoute === '감사 처분') && (c.status === 'DISPOSITION' || !c.finalDisposition),
+    filterFn: (c) =>
+      c.status === 'DISPOSITION' ||
+      ((c.intakeRoute === '감찰 처분' || c.intakeRoute === '감사 처분' || (c.caseNumber || '').includes('처분-')) &&
+        !c.finalDisposition),
   },
   '5': {
     status: 'ARCHIVED',
@@ -77,17 +81,31 @@ const STAGE_NAV_ITEMS = [
 export default function CasesByStage() {
   const { stage } = useParams<{ stage: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const [cases, setCases] = useState<Case[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
 
-  // 처분심의(4단계) 대상자 직접 등록 모달 상태
+  // 처분 대상 등록 모달 상태
   const [isDispModalOpen, setIsDispModalOpen] = useState(false);
   const [dispCategory, setDispCategory] = useState<'감찰 처분' | '감사 처분'>('감찰 처분');
   const [dispNumber, setDispNumber] = useState('');
+  const [dispRelatedCaseNumber, setDispRelatedCaseNumber] = useState('');
   const [dispTargetName, setDispTargetName] = useState('');
+  const [showOrgPicker, setShowOrgPicker] = useState(false);
+  const [showCasePicker, setShowCasePicker] = useState(false);
+  const [casePickerQuery, setCasePickerQuery] = useState('');
+  const [reportingCases, setReportingCases] = useState<Case[]>([]);
   const [dispViolation, setDispViolation] = useState('');
   const [dispSummary, setDispSummary] = useState('');
+
+  const buildDispositionNumber = (category: '감찰 처분' | '감사 처분', allCases: Case[]) => {
+    const year = new Date().getFullYear();
+    const tag = category === '감찰 처분' ? '감찰처분' : '감사처분';
+    const prefix = `${year}-${tag}-`;
+    const count = allCases.filter(c => (c.caseNumber || '').startsWith(prefix)).length;
+    return `${prefix}${String(count + 1).padStart(3, '0')}`;
+  };
 
   // 0단계(사건등록)나 7단계(종결사건) 접근 시 적절한 화면으로 이동
   useEffect(() => {
@@ -103,13 +121,23 @@ export default function CasesByStage() {
 
   useEffect(() => {
     if (!config) return;
+    setSearchTerm('');
     const db = loadDb();
     setSubjects(db.subjects);
     const filteredCases = config.filterFn
       ? db.cases.filter(config.filterFn)
       : db.cases.filter(c => c.status === config.status);
     setCases(filteredCases);
-  }, [stage, config]);
+  }, [stage, config, location.key]);
+
+  const handleDeleteCase = (caseItem: Case) => {
+    if (!confirm(`'${caseItem.caseNumber}' 건을 목록에서 삭제하시겠습니까?`)) return;
+    const db = loadDb();
+    const nextCases = db.cases.filter(item => item.id !== caseItem.id);
+    saveCases(nextCases);
+    addAuditLog(caseItem.id, `사건/처분 건 삭제 (${caseItem.caseNumber})`);
+    setCases(prev => prev.filter(item => item.id !== caseItem.id));
+  };
 
   if (!config) {
     return (
@@ -177,7 +205,12 @@ export default function CasesByStage() {
           <button
             className="btn btn-primary"
             onClick={() => {
-              setDispNumber(`처분-${new Date().getFullYear()}-${String(cases.length + 1).padStart(3, '0')}`);
+              const db = loadDb();
+              setReportingCases(db.cases.filter(c => c.status === 'REPORTING'));
+              setDispCategory('감찰 처분');
+              setDispNumber(buildDispositionNumber('감찰 처분', db.cases));
+              setShowCasePicker(false);
+              setCasePickerQuery('');
               setIsDispModalOpen(true);
             }}
             style={{
@@ -190,7 +223,7 @@ export default function CasesByStage() {
             }}
           >
             <FolderPlus size={18} />
-            처분심의 대상자 등록
+            처분 대상 등록
           </button>
         )}
       </div>
@@ -277,16 +310,21 @@ export default function CasesByStage() {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
               <thead style={{ position: 'sticky', top: 0, background: '#f8fafc', zIndex: 2 }}>
                 <tr style={{ borderBottom: '2px solid var(--surface-border)' }}>
-                  <th style={{ padding: '0.85rem 0.75rem', textAlign: 'center', width: '50px' }}>순번</th>
-                  <th style={{ padding: '0.85rem 0.75rem', textAlign: 'left' }}>사건번호</th>
-                  <th style={{ padding: '0.85rem 0.75rem', textAlign: 'left' }}>관련자 (대상자)</th>
-                  <th style={{ padding: '0.85rem 0.75rem', textAlign: 'left', whiteSpace: 'nowrap', minWidth: '150px' }}>비위 유형</th>
-                  <th style={{ padding: '0.85rem 0.75rem', textAlign: 'left' }}>발생일자</th>
-                  {currentStageKey === '4' && (
-                    <th style={{ padding: '0.85rem 0.75rem', textAlign: 'left', whiteSpace: 'nowrap' }}>처분결과</th>
+                  <th style={{ padding: '0.75rem 0.5rem', textAlign: 'center', width: '44px', whiteSpace: 'nowrap' }}>순번</th>
+                  <th style={{ padding: '0.75rem 0.6rem', textAlign: 'left', whiteSpace: 'nowrap' }}>
+                    {currentStageKey === '4' || currentStageKey === '5' ? '처분번호' : '사건번호'}
+                  </th>
+                  <th style={{ padding: '0.75rem 0.6rem', textAlign: 'left', whiteSpace: 'nowrap' }}>관련자 (대상자)</th>
+                  <th style={{ padding: '0.75rem 0.6rem', textAlign: 'left', whiteSpace: 'nowrap' }}>비위 유형</th>
+                  <th style={{ padding: '0.75rem 0.6rem', textAlign: 'left', whiteSpace: 'nowrap' }}>발생일자</th>
+                  {currentStageKey === '3' && (
+                    <th style={{ padding: '0.75rem 0.6rem', textAlign: 'left', whiteSpace: 'nowrap' }}>처분 의견</th>
                   )}
-                  <th style={{ padding: '0.85rem 0.75rem', textAlign: 'left', width: '35%' }}>비위 사실 요지</th>
-                  <th style={{ padding: '0.85rem 0.75rem', textAlign: 'center', width: '90px' }}>관리</th>
+                  {currentStageKey === '4' && (
+                    <th style={{ padding: '0.75rem 0.6rem', textAlign: 'left', whiteSpace: 'nowrap' }}>처분결과</th>
+                  )}
+                  <th style={{ padding: '0.75rem 0.6rem', textAlign: 'left', whiteSpace: 'nowrap' }}>비위 사실 요지</th>
+                  <th style={{ padding: '0.75rem 0.6rem', textAlign: 'center', width: '96px', whiteSpace: 'nowrap' }}>관리</th>
                 </tr>
               </thead>
               <tbody>
@@ -393,6 +431,24 @@ export default function CasesByStage() {
                       <td style={{ padding: '0.75rem', color: 'var(--text-muted)', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
                         {c.incidentDate}
                       </td>
+                      {currentStageKey === '3' && (
+                        <td style={{ padding: '0.75rem', whiteSpace: 'nowrap' }}>
+                          {c.recommendedDisposition ? (
+                            <span style={{
+                              padding: '0.2rem 0.55rem',
+                              borderRadius: '999px',
+                              fontSize: '0.76rem',
+                              fontWeight: 'bold',
+                              background: c.recommendedDisposition.includes('중징계') ? '#fef2f2' : c.recommendedDisposition.includes('경징계') ? '#fffbeb' : '#eff6ff',
+                              color: c.recommendedDisposition.includes('중징계') ? '#dc2626' : c.recommendedDisposition.includes('경징계') ? '#d97706' : '#2563eb',
+                            }}>
+                              {c.recommendedDisposition}
+                            </span>
+                          ) : (
+                            <span style={{ color: '#94a3b8', fontSize: '0.76rem' }}>미지정</span>
+                          )}
+                        </td>
+                      )}
                       {currentStageKey === '4' && (
                         <td style={{ padding: '0.75rem', whiteSpace: 'nowrap' }}>
                           {c.finalDisposition ? (
@@ -406,27 +462,41 @@ export default function CasesByStage() {
                           )}
                         </td>
                       )}
-                      <td style={{ padding: '0.75rem', color: 'var(--text-main)', fontSize: '0.8rem' }} title={c.summary}>
+                      <td style={{ padding: '0.65rem 0.6rem', color: 'var(--text-main)', fontSize: '0.8rem' }} title={c.summary}>
                         <div style={{
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',
-                          maxWidth: '380px',
+                          maxWidth: '210px',
                         }}>
                           {c.summary}
                         </div>
                       </td>
-                      <td style={{ padding: '0.75rem', textAlign: 'center', whiteSpace: 'nowrap' }}>
-                        <button
-                          className="btn btn-outline"
-                          style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate(`/cases/${c.id}`);
-                          }}
-                        >
-                          조회
-                        </button>
+                      <td style={{ padding: '0.65rem 0.5rem', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                          <button
+                            className="btn btn-outline"
+                            style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', whiteSpace: 'nowrap' }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(`/cases/${c.id}`);
+                            }}
+                          >
+                            조회
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            style={{ padding: '0.25rem 0.4rem', fontSize: '0.75rem', color: 'var(--danger)', borderColor: 'rgba(220, 38, 38, 0.35)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteCase(c);
+                            }}
+                            title="대상자/사건 삭제"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -463,6 +533,7 @@ export default function CasesByStage() {
               const newCase: Case = {
                 id: `disp-${Date.now()}`,
                 caseNumber: dispNumber.trim(),
+                relatedCaseNumber: dispRelatedCaseNumber.trim() || undefined,
                 subjectId: '',
                 inspectionType: dispCategory === '감찰 처분' ? '대인감찰' : '직무감찰',
                 hasTargetPersons: true,
@@ -486,6 +557,7 @@ export default function CasesByStage() {
               addAuditLog(newCase.id, `처분심의 대상자 등록 (${dispCategory} / ${dispNumber.trim()})`);
               setCases(nextCases.filter(c => c.status === 'DISPOSITION'));
               setDispNumber('');
+              setDispRelatedCaseNumber('');
               setDispTargetName('');
               setDispViolation('');
               setDispSummary('');
@@ -502,7 +574,7 @@ export default function CasesByStage() {
             }}
           >
             <div style={{ padding: '1.15rem 1.5rem', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#0f172a' }}>처분심의 대상자 등록</h3>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#0f172a' }}>처분 대상 등록</h3>
               <button type="button" onClick={() => setIsDispModalOpen(false)} style={{ background: 'transparent', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: '1.2rem' }}>
                 ✕
               </button>
@@ -518,7 +590,11 @@ export default function CasesByStage() {
                     <button
                       key={cat}
                       type="button"
-                      onClick={() => setDispCategory(cat)}
+                      onClick={() => {
+                        setDispCategory(cat);
+                        const db = loadDb();
+                        setDispNumber(buildDispositionNumber(cat, db.cases));
+                      }}
                       style={{
                         flex: 1,
                         padding: '0.6rem',
@@ -536,26 +612,182 @@ export default function CasesByStage() {
                 </div>
               </div>
 
-              <div>
-                <label style={{ fontSize: '0.82rem', fontWeight: 'bold', color: '#334155', display: 'block', marginBottom: '0.35rem' }}>
-                  처분번호 *
-                </label>
-                <input
-                  type="text"
-                  placeholder="예: 처분-2026-001"
-                  value={dispNumber}
-                  onChange={e => setDispNumber(e.target.value)}
-                  style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
-                />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div>
+                  <label style={{ fontSize: '0.82rem', fontWeight: 'bold', color: '#334155', display: 'block', marginBottom: '0.35rem' }}>
+                    처분번호 *
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="예: 2026-감찰처분-001"
+                    value={dispNumber}
+                    onChange={e => setDispNumber(e.target.value)}
+                    style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
+                  />
+                </div>
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                    <label style={{ fontSize: '0.82rem', fontWeight: 'bold', color: '#334155', margin: 0 }}>
+                      사건번호
+                    </label>
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      onClick={() => setShowCasePicker(!showCasePicker)}
+                      style={{ padding: '0.15rem 0.5rem', fontSize: '0.74rem' }}
+                    >
+                      {showCasePicker ? '닫기' : '사건번호 검색'}
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="예: 2026-직무감찰-001"
+                    value={dispRelatedCaseNumber}
+                    onChange={e => setDispRelatedCaseNumber(e.target.value)}
+                    style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
+                  />
+                </div>
               </div>
 
+              {showCasePicker && (
+                <div style={{
+                  border: '1px solid #cbd5e1',
+                  borderRadius: '0.5rem',
+                  background: '#f8fafc',
+                  padding: '0.65rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.45rem',
+                }}>
+                  <div style={{ fontSize: '0.78rem', fontWeight: 'bold', color: 'var(--primary)' }}>
+                    3단계 조사 결과 목록에서 선택 (비위유형·대상자·요지 자동 채우기)
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="사건번호, 대상자, 비위유형 검색..."
+                    value={casePickerQuery}
+                    onChange={e => setCasePickerQuery(e.target.value)}
+                    style={{ width: '100%', padding: '0.45rem 0.65rem', borderRadius: '0.35rem', border: '1px solid #cbd5e1', fontSize: '0.82rem', background: '#ffffff' }}
+                  />
+                  <div style={{ maxHeight: '150px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    {reportingCases
+                      .filter(rc => {
+                        if (!casePickerQuery.trim()) return true;
+                        const q = casePickerQuery.toLowerCase();
+                        const sub = subjects.find(s => s.id === rc.subjectId);
+                        return (
+                          (rc.caseNumber || '').toLowerCase().includes(q) ||
+                          (rc.violationType || '').toLowerCase().includes(q) ||
+                          (rc.targetPersonNames || '').toLowerCase().includes(q) ||
+                          (sub?.name || '').toLowerCase().includes(q)
+                        );
+                      })
+                      .map(rc => {
+                        const sub = subjects.find(s => s.id === rc.subjectId);
+                        const personLabel =
+                          rc.targetPersonNames ||
+                          (sub ? `${sub.name} ${sub.rank} (${sub.affiliation})` : rc.targetDepartment || '미지정');
+                        return (
+                          <button
+                            key={rc.id}
+                            type="button"
+                            onClick={() => {
+                              setDispRelatedCaseNumber(rc.caseNumber);
+                              setDispTargetName(personLabel);
+                              setDispViolation(rc.violationType || '');
+                              setDispSummary(rc.summary || '');
+                              setShowCasePicker(false);
+                            }}
+                            style={{
+                              textAlign: 'left',
+                              padding: '0.5rem 0.65rem',
+                              borderRadius: '0.35rem',
+                              border: '1px solid #e2e8f0',
+                              background: '#ffffff',
+                              cursor: 'pointer',
+                              fontSize: '0.8rem',
+                              color: '#0f172a',
+                            }}
+                          >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.2rem' }}>
+                              <strong style={{ color: 'var(--primary)' }}>{rc.caseNumber}</strong>
+                              <span style={{ color: '#475569' }}>{personLabel}</span>
+                            </div>
+                            <div style={{ fontSize: '0.75rem', color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              [{rc.violationType}] {rc.summary}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    {reportingCases.length === 0 && (
+                      <div style={{ textAlign: 'center', padding: '0.75rem', fontSize: '0.8rem', color: '#64748b' }}>
+                        현재 조사 결과 단계에 등록된 사건이 없습니다.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
               <div>
-                <label style={{ fontSize: '0.82rem', fontWeight: 'bold', color: '#334155', display: 'block', marginBottom: '0.35rem' }}>
-                  대상자 (성명 또는 부서·기관) *
-                </label>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                  <label style={{ fontSize: '0.82rem', fontWeight: 'bold', color: '#334155', margin: 0 }}>
+                    대상자 (성명 또는 부서·기관) *
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => setShowOrgPicker(!showOrgPicker)}
+                    style={{ padding: '0.2rem 0.6rem', fontSize: '0.76rem' }}
+                  >
+                    {showOrgPicker ? '조직도 닫기' : '조직도에서 선택'}
+                  </button>
+                </div>
+
+                {showOrgPicker && (
+                  <div style={{
+                    maxHeight: '160px',
+                    overflowY: 'auto',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '0.5rem',
+                    background: '#f8fafc',
+                    padding: '0.5rem',
+                    marginBottom: '0.5rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.35rem'
+                  }}>
+                    {subjects.map(sub => (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        onClick={() => {
+                          setDispTargetName(`${sub.name} ${sub.rank} (${sub.affiliation})`);
+                          setShowOrgPicker(false);
+                        }}
+                        style={{
+                          textAlign: 'left',
+                          padding: '0.45rem 0.65rem',
+                          borderRadius: '0.35rem',
+                          border: '1px solid #e2e8f0',
+                          background: '#ffffff',
+                          cursor: 'pointer',
+                          fontSize: '0.82rem',
+                          color: '#0f172a',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center'
+                        }}
+                      >
+                        <span><strong>{sub.name}</strong> ({sub.rank})</span>
+                        <span style={{ color: '#64748b', fontSize: '0.76rem' }}>{sub.affiliation}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 <input
                   type="text"
-                  placeholder="예: 홍길동 소령 / 제1여단 군수과"
+                  placeholder="조직도에서 선택하거나 직접 입력하세요 (예: 홍길동 소령)"
                   value={dispTargetName}
                   onChange={e => setDispTargetName(e.target.value)}
                   style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}

@@ -183,9 +183,22 @@ export interface AuditLog { id: string; caseId: string; action: string; user: st
 
 export type InspectionType = '대인감찰' | '직무감찰';
 
+export interface MainInvestigationRecord {
+  id: string;
+  role: 'SUBJECT' | 'REFERENCE'; // 대상자 조사 | 참고인 조사
+  personName: string;
+  method: '소환조사' | '문답서조사';
+  date: string;
+  qnaFileName?: string;
+  qnaFileUrl?: string;
+  evidenceList: { id: string; name: string; fileName?: string; fileUrl?: string }[];
+}
+
 export interface Case {
   id: string;
   caseNumber: string;
+  relatedCaseNumber?: string; // 처분 등록 시 입력한 연계 사건번호
+  mainInvestigations?: MainInvestigationRecord[];
   intakeRoute: string;
   inspectionType?: InspectionType; // '대인감찰' | '직무감찰' (기본: '대인감찰')
   hasTargetPersons?: boolean; // 직무감찰 시 대상자 지정 여부 (false면 대상자 없음)
@@ -212,6 +225,7 @@ export interface Case {
   
   reportDraft?: string;
   investigatorOpinion?: string;
+  recommendedDisposition?: string; // 3단계 조사관 처분 의견 선택값
   committee?: Committee;
   
   finalDisposition?: string;
@@ -245,80 +259,80 @@ const initialSubjects: Subject[] = [
 
 const initialCases: Case[] = [
   {
-    id: '1', caseNumber: '2026-내부감찰-인사-001', intakeRoute: '내부감찰', departmentCode: '인사',
+    id: '1', caseNumber: '2026-직무감찰-001', intakeRoute: '내부감찰', departmentCode: '인사',
     subjectId: '1', relatedPersons: ['4'], investigatorId: 'A01', violationType: '직무태만 및 직무유기', incidentDate: '2026-09-01',
     status: 'INTAKE', summary: '민원 처리 고의 지연 및 인사 청탁 의혹에 따른 직무유기 혐의',
     preliminaryLogs: [], summons: [], interrogations: [], evidence: [], seizedItems: []
   },
   {
-    id: '2', caseNumber: '2024-민원-인사-018', intakeRoute: '민원', departmentCode: '인사',
+    id: '2', caseNumber: '2024-직무감찰-018', intakeRoute: '민원', departmentCode: '인사',
     subjectId: '1', investigatorId: 'A03', violationType: '품위유지 위반 (음주운전)', incidentDate: '2024-05-12',
     status: 'ARCHIVED', summary: '휴일 음주운전 단속 적발 및 보고 지연',
     finalDisposition: '경징계(견책)', dispositionDate: '2024-07-20',
     preliminaryLogs: [], summons: [], interrogations: [], evidence: [], seizedItems: []
   },
   {
-    id: '3', caseNumber: '2026-외부이첩-작전-003', intakeRoute: '외부이첩', departmentCode: '작전',
+    id: '3', caseNumber: '2026-직무감찰-002', intakeRoute: '외부이첩', departmentCode: '작전',
     subjectId: '2', relatedPersons: ['8'], investigatorId: 'A02', violationType: '직권남용', incidentDate: '2026-08-15',
     status: 'MAIN', summary: '하급자에 대한 사적 노무 동원 및 훈련 평가 부당 개입',
     preliminaryLogs: [], summons: [], interrogations: [], evidence: [], seizedItems: []
   },
   {
-    id: '4', caseNumber: '2023-내부감찰-작전-007', intakeRoute: '내부감찰', departmentCode: '작전',
+    id: '4', caseNumber: '2023-직무감찰-007', intakeRoute: '내부감찰', departmentCode: '작전',
     subjectId: '2', investigatorId: 'A01', violationType: '비밀엄수 위반', incidentDate: '2023-11-04',
     status: 'ARCHIVED', summary: '작전 회의 비공개 자료 외부 유출 의혹',
     finalDisposition: '경고/주의', dispositionDate: '2023-12-28',
     preliminaryLogs: [], summons: [], interrogations: [], evidence: [], seizedItems: []
   },
   {
-    id: '5', caseNumber: '2026-진정-군수-005', intakeRoute: '진정', departmentCode: '군수',
+    id: '5', caseNumber: '2026-직무감찰-003', intakeRoute: '진정', departmentCode: '군수',
     subjectId: '3', relatedPersons: ['7'], investigatorId: 'A04', violationType: '청렴의무 위반 (금품·향응 수수 등)', incidentDate: '2026-09-10',
     status: 'PRELIMINARY', summary: '물품 납품 업체로부터 부적절한 식사 및 명절 선물 수수 의혹 제보',
     preliminaryLogs: [], summons: [], interrogations: [], evidence: [], seizedItems: []
   },
   {
-    id: '6', caseNumber: '2026-내부감찰-재정-009', intakeRoute: '내부감찰', departmentCode: '재정',
+    id: '6', caseNumber: '2026-직무감찰-004', intakeRoute: '내부감찰', departmentCode: '재정',
     subjectId: '6', investigatorId: 'A02', violationType: '공금 횡령 및 회계 부정', incidentDate: '2026-07-20',
     status: 'REPORTING', summary: '부서 운영비 및 특수활동비 허위 영수증 처리 정황 포착',
     preliminaryLogs: [], summons: [], interrogations: [], evidence: [], seizedItems: []
   },
   {
-    id: '7', caseNumber: '2025-외부이첩-시설-022', intakeRoute: '외부이첩', departmentCode: '시설',
+    id: '7', caseNumber: '2025-직무감찰-022', intakeRoute: '외부이첩', departmentCode: '시설',
     subjectId: '7', relatedPersons: ['3'], investigatorId: 'A03', violationType: '영리업무 및 겸직 금지 위반', incidentDate: '2025-08-30',
     status: 'ARCHIVED', summary: '가족 명의 건설하도급 업체 실질 경영 및 관급공사 수주 의혹',
     finalDisposition: '중징계(정직 3월)', dispositionDate: '2025-11-15', penaltyAmount: 5000000,
     preliminaryLogs: [], summons: [], interrogations: [], evidence: [], seizedItems: []
   },
   {
-    id: '8', caseNumber: '2026-내부감찰-재정-015', intakeRoute: '내부감찰', departmentCode: '재정',
+    id: '8', caseNumber: '2026-직무감찰-015', intakeRoute: '내부감찰', departmentCode: '재정',
     subjectId: '6', investigatorId: 'A02', violationType: '청렴의무 위반 (금품·향응 수수 등)', incidentDate: '2026-02-14',
     status: 'ARCHIVED', summary: '거래업체 명절 선물 및 상품권 부당 수수 건',
     finalDisposition: '중징계(해임)', dispositionDate: '2026-05-20', penaltyAmount: 12000000,
     preliminaryLogs: [], summons: [], interrogations: [], evidence: [], seizedItems: []
   },
   {
-    id: '9', caseNumber: '2026-진정-군수-011', intakeRoute: '진정', departmentCode: '군수',
+    id: '9', caseNumber: '2026-직무감찰-011', intakeRoute: '진정', departmentCode: '군수',
     subjectId: '3', investigatorId: 'A04', violationType: '직무태만 및 직무유기', incidentDate: '2026-04-10',
     status: 'ARCHIVED', summary: '군수 물자 정기 재고조사 고의 누락 및 허위 보고',
     finalDisposition: '경징계(감봉 2월)', dispositionDate: '2026-06-30', penaltyAmount: 0,
     preliminaryLogs: [], summons: [], interrogations: [], evidence: [], seizedItems: []
   },
   {
-    id: '10', caseNumber: '2024-내부감찰-정보-014', intakeRoute: '내부감찰', departmentCode: '정보',
+    id: '10', caseNumber: '2024-직무감찰-014', intakeRoute: '내부감찰', departmentCode: '정보',
     subjectId: '4', investigatorId: 'A01', violationType: '비밀엄수 위반', incidentDate: '2024-09-05',
     status: 'ARCHIVED', summary: '군사 2급 비밀 취급 인가자 보안 수칙 위반 및 보관 불철',
     finalDisposition: '중징계(정직 1월)', dispositionDate: '2024-11-20', penaltyAmount: 0,
     preliminaryLogs: [], summons: [], interrogations: [], evidence: [], seizedItems: []
   },
   {
-    id: '11', caseNumber: '2025-민원-통신-003', intakeRoute: '민원', departmentCode: '통신', inspectionType: '대인감찰',
+    id: '11', caseNumber: '2025-직무감찰-003', intakeRoute: '민원', departmentCode: '통신', inspectionType: '대인감찰',
     subjectId: '8', investigatorId: 'A03', violationType: '성실의무 위반', incidentDate: '2025-02-18',
     status: 'ARCHIVED', summary: '통신 장비 유지보수 용역 검수 소홀 및 결재 누락',
     finalDisposition: '경징계(견책)', dispositionDate: '2025-04-12', penaltyAmount: 0,
     preliminaryLogs: [], summons: [], interrogations: [], evidence: [], seizedItems: []
   },
   {
-    id: '12', caseNumber: '2026-정기감찰-군수-005', intakeRoute: '정기감찰', departmentCode: '군수',
+    id: '12', caseNumber: '2026-직무감찰-005', intakeRoute: '정기감찰', departmentCode: '군수',
     inspectionType: '직무감찰', hasTargetPersons: false, targetDepartment: '군수사령부 보급관리처', targetTask: '전투물자 조달 및 비축 관리 실태',
     targetPersonNames: '대상자 없음 (부서 및 업무 중심 직무감찰)',
     subjectId: '', relatedPersons: [], investigatorId: 'A02', violationType: '직무태만 및 직무유기', incidentDate: '2026-10-12',
@@ -547,13 +561,53 @@ export const loadDb = () => {
     localStorage.setItem('disciplinaryRecords', JSON.stringify(initialDisciplinaryRecords));
     localStorage.setItem('auditLogs', JSON.stringify([]));
   }
+
+  let cases = JSON.parse(localStorage.getItem('cases') || '[]') as Case[];
+  let disciplinaryRecords = JSON.parse(localStorage.getItem('disciplinaryRecords') || '[]') as DisciplinaryRecord[];
+
+  // 이미 등록된 모든 사건 및 처분 건에 대해 구분별 번호 형식 일괄 재부여
+  // - 대인감찰: 연도-대인감찰-001
+  // - 직무감찰: 연도-직무감찰-001
+  // - 감찰 처분 / 감사 처분: 연도-감찰처분-001 / 연도-감사처분-001
+  if (localStorage.getItem('caseNumberMigrated_v2') !== 'done') {
+    const seqMap: Record<string, number> = {};
+    const idToNewNum: Record<string, string> = {};
+
+    cases = cases.map(c => {
+      const yearMatch = (c.incidentDate || c.caseNumber || '').match(/20\d{2}/);
+      const year = yearMatch ? yearMatch[0] : String(new Date().getFullYear());
+      let tag = c.inspectionType === '직무감찰' ? '직무감찰' : '대인감찰';
+      if (c.intakeRoute === '감사 처분' || (c.caseNumber || '').includes('감사처분')) {
+        tag = '감사처분';
+      } else if (c.intakeRoute === '감찰 처분' || (c.caseNumber || '').includes('처분')) {
+        tag = '감찰처분';
+      }
+      const prefix = `${year}-${tag}`;
+      seqMap[prefix] = (seqMap[prefix] || 0) + 1;
+      const newCaseNumber = `${prefix}-${String(seqMap[prefix]).padStart(3, '0')}`;
+      idToNewNum[c.id] = newCaseNumber;
+      return { ...c, caseNumber: newCaseNumber };
+    });
+
+    disciplinaryRecords = disciplinaryRecords.map(r => {
+      if (r.caseId && idToNewNum[r.caseId]) {
+        return { ...r, caseNumber: idToNewNum[r.caseId] };
+      }
+      return r;
+    });
+
+    localStorage.setItem('cases', JSON.stringify(cases));
+    localStorage.setItem('disciplinaryRecords', JSON.stringify(disciplinaryRecords));
+    localStorage.setItem('caseNumberMigrated_v2', 'done');
+  }
+
   return {
     subjects: JSON.parse(localStorage.getItem('subjects') || '[]') as Subject[],
-    cases: JSON.parse(localStorage.getItem('cases') || '[]') as Case[],
+    cases,
     preventionLogs: JSON.parse(localStorage.getItem('preventionLogs') || '[]') as PreventionActivityLog[],
-    disciplinaryRecords: JSON.parse(localStorage.getItem('disciplinaryRecords') || '[]') as DisciplinaryRecord[],
+    disciplinaryRecords,
     auditLogs: JSON.parse(localStorage.getItem('auditLogs') || '[]') as AuditLog[],
-  }
+  };
 };
 
 export const saveCases = (cases: Case[]) => localStorage.setItem('cases', JSON.stringify(cases));

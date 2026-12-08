@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { loadDb, CASE_STATUS_LABELS, addSubject } from '../mockDb';
+import { loadDb, CASE_STATUS_LABELS } from '../mockDb';
 import type { Case, Subject, PreventionActivityLog } from '../mockDb';
 import {
   Search,
@@ -14,7 +14,6 @@ import {
   Building2,
   ChevronRight,
   ExternalLink,
-  UserPlus,
   FileText,
 } from 'lucide-react';
 
@@ -41,38 +40,6 @@ export default function Subjects() {
   const [selectedDeptGroup, setSelectedDeptGroup] = useState<string>('전체');
   const [orgSearchTerm, setOrgSearchTerm] = useState('');
 
-  // 신규 대상자 직접 등록 모달 상태
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [newSubName, setNewSubName] = useState('');
-  const [newSubMilitaryId, setNewSubMilitaryId] = useState('');
-  const [newSubAffiliation, setNewSubAffiliation] = useState('');
-  const [newSubRank, setNewSubRank] = useState('');
-  const [newSubType, setNewSubType] = useState<'PRIMARY' | 'REFERENCE'>('PRIMARY');
-
-  const handleAddSubjectSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newSubName.trim() || !newSubMilitaryId.trim() || !newSubAffiliation.trim() || !newSubRank.trim()) {
-      alert('모든 필수 항목을 입력해주세요.');
-      return;
-    }
-    const created = addSubject({
-      name: newSubName.trim(),
-      militaryId: newSubMilitaryId.trim(),
-      affiliation: newSubAffiliation.trim(),
-      rank: newSubRank.trim(),
-      type: newSubType,
-      departmentGroup: newSubAffiliation.trim().substring(0, 2) || '국방부',
-    });
-    alert(`${newSubName} 대상자가 시스템에 성공적으로 등록되었습니다.`);
-    setIsAddModalOpen(false);
-    setNewSubName('');
-    setNewSubMilitaryId('');
-    setNewSubAffiliation('');
-    setNewSubRank('');
-    refreshData();
-    setSelectedSubjectId(created.id);
-  };
-
   useEffect(() => {
     refreshData();
   }, []);
@@ -84,9 +51,6 @@ export default function Subjects() {
       subjects: db.subjects,
       preventionLogs: db.preventionLogs || [],
     });
-    if (!selectedSubjectId && db.subjects.length > 0) {
-      setSelectedSubjectId(db.subjects[0].id);
-    }
   };
 
   // 검색 필터링된 대상자 목록
@@ -94,20 +58,24 @@ export default function Subjects() {
     (s.name || '').includes(searchTerm) || (s.militaryId || '').includes(searchTerm) || (s.affiliation || '').includes(searchTerm)
   );
 
-  // 검색어 입력 시 첫 매칭 인물 자동 선택
+  // 검색어 입력 시 첫 매칭 인물 자동 선택 (검색어 비우면 선택 해제)
   const handleSearchChange = (value: string) => {
     setSearchTerm(value);
     if (value.trim()) {
       const match = data.subjects.find(s =>
-        (s.name || '').includes(value) || (s.militaryId || '').includes(value)
+        (s.name || '').includes(value) || (s.militaryId || '').includes(value) || (s.affiliation || '').includes(value)
       );
       if (match) {
         setSelectedSubjectId(match.id);
+      } else {
+        setSelectedSubjectId('');
       }
+    } else {
+      setSelectedSubjectId('');
     }
   };
 
-  const selectedSubject = data.subjects.find(s => s.id === selectedSubjectId) || data.subjects[0];
+  const selectedSubject = data.subjects.find(s => s.id === selectedSubjectId) || null;
 
   // 선택된 인물 관련 사건들
   const subjectCases = selectedSubject ? data.cases.filter(c => c.subjectId === selectedSubject.id) : [];
@@ -246,24 +214,6 @@ export default function Subjects() {
           >
             <Network size={18} />
             조직도에서 선택
-          </button>
-
-          {/* 신규 대상자 직접 등록 버튼 */}
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => setIsAddModalOpen(true)}
-            style={{
-              padding: '0.75rem 1.25rem',
-              fontSize: '0.9rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            <UserPlus size={18} />
-            신규 대상자 등록
           </button>
         </div>
       </div>
@@ -797,139 +747,6 @@ export default function Subjects() {
         </div>
       )}
 
-      {/* ======================= 신규 대상자 직접 등록 모달 ======================= */}
-      {isAddModalOpen && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0, 0, 0, 0.75)',
-          backdropFilter: 'blur(6px)',
-          zIndex: 9999,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1.5rem',
-        }}>
-          <div style={{
-            width: '100%',
-            maxWidth: '520px',
-            background: '#22252d',
-            border: '1px solid rgba(255, 255, 255, 0.12)',
-            borderRadius: '1rem',
-            boxShadow: '0 20px 50px rgba(0, 0, 0, 0.6)',
-            overflow: 'hidden',
-          }}>
-            {/* 모달 상단 헤더 */}
-            <div style={{
-              padding: '1.25rem 1.5rem',
-              borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              background: '#1c1e25',
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <UserPlus size={22} color="#60a5fa" />
-                <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 'bold' }}>신규 대상자 등록</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsAddModalOpen(false)}
-                style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex' }}
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            {/* 등록 입력 폼 */}
-            <form onSubmit={handleAddSubjectSubmit} style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div>
-                <label style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.35rem' }}>성명 *</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  style={{ margin: 0 }}
-                  placeholder="예: 홍길동"
-                  value={newSubName}
-                  onChange={e => setNewSubName(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                <div>
-                  <label style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.35rem' }}>군번/사번 *</label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    style={{ margin: 0 }}
-                    placeholder="예: 2018-12345"
-                    value={newSubMilitaryId}
-                    onChange={e => setNewSubMilitaryId(e.target.value)}
-                    required
-                  />
-                </div>
-                <div>
-                  <label style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.35rem' }}>직급/계급 *</label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    style={{ margin: 0 }}
-                    placeholder="예: 중령, 서기관"
-                    value={newSubRank}
-                    onChange={e => setNewSubRank(e.target.value)}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.35rem' }}>소속 부서 / 대상 기관 *</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  style={{ margin: 0 }}
-                  placeholder="예: 국방부 기획조정실, 계룡대 군수과"
-                  value={newSubAffiliation}
-                  onChange={e => setNewSubAffiliation(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div>
-                <label style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.35rem' }}>대상자 구분</label>
-                <select
-                  className="form-input"
-                  style={{ margin: 0 }}
-                  value={newSubType}
-                  onChange={e => setNewSubType(e.target.value as any)}
-                >
-                  <option value="PRIMARY">주 혐의 대상자 (조사 대상자)</option>
-                  <option value="REFERENCE">참고인 및 관련 인원</option>
-                </select>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.75rem' }}>
-                <button
-                  type="button"
-                  className="btn btn-outline"
-                  onClick={() => setIsAddModalOpen(false)}
-                >
-                  취소
-                </button>
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
-                >
-                  <UserPlus size={16} />
-                  대상자 등록 완료
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

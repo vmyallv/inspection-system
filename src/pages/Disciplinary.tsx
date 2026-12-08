@@ -256,50 +256,50 @@ export default function Disciplinary() {
 
       {/* 상단 통계 지표 */}
       <div className="grid-5" style={{ marginBottom: '1.25rem' }}>
-        <div className="card stat-card" style={{ padding: '1rem' }}>
-          <div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>총 징계처분 건수</div>
-            <div style={{ fontSize: '1.4rem', fontWeight: 'bold', color: 'var(--text-main)', marginTop: '0.2rem' }}>
+        <div className="card stat-card" style={{ padding: '0.85rem 1rem' }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>총 징계처분 건수</div>
+            <div style={{ fontSize: '1.35rem', fontWeight: 'bold', color: 'var(--text-main)', marginTop: '0.2rem' }}>
               {totalCount}건
             </div>
           </div>
-          <Gavel size={26} color="var(--primary)" style={{ opacity: 0.8 }} />
+          <Gavel size={22} color="var(--primary)" style={{ opacity: 0.8, flexShrink: 0 }} />
         </div>
 
-        <div className="card stat-card" style={{ padding: '1rem', borderLeft: '3px solid var(--danger)' }}>
-          <div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>중징계 확정 (파면·해임·정직)</div>
-            <div style={{ fontSize: '1.4rem', fontWeight: 'bold', color: 'var(--danger)', marginTop: '0.2rem' }}>
+        <div className="card stat-card" style={{ padding: '0.85rem 1rem', borderLeft: '3px solid var(--danger)' }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>중징계 확정</div>
+            <div style={{ fontSize: '1.35rem', fontWeight: 'bold', color: 'var(--danger)', marginTop: '0.2rem' }}>
               {heavyCount}건
             </div>
           </div>
-          <AlertTriangle size={26} color="var(--danger)" style={{ opacity: 0.8 }} />
+          <AlertTriangle size={22} color="var(--danger)" style={{ opacity: 0.8, flexShrink: 0 }} />
         </div>
 
-        <div className="card stat-card" style={{ padding: '1rem', borderLeft: '3px solid var(--warning)' }}>
-          <div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>경징계 확정 (감봉·견책)</div>
-            <div style={{ fontSize: '1.4rem', fontWeight: 'bold', color: 'var(--warning)', marginTop: '0.2rem' }}>
+        <div className="card stat-card" style={{ padding: '0.85rem 1rem', borderLeft: '3px solid var(--warning)' }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>경징계 확정</div>
+            <div style={{ fontSize: '1.35rem', fontWeight: 'bold', color: 'var(--warning)', marginTop: '0.2rem' }}>
               {lightCount}건
             </div>
           </div>
-          <Shield size={26} color="var(--warning)" style={{ opacity: 0.8 }} />
+          <Shield size={22} color="var(--warning)" style={{ opacity: 0.8, flexShrink: 0 }} />
         </div>
 
-        <div className="card stat-card" style={{ padding: '1rem', borderLeft: '3px solid #3b82f6' }}>
-          <div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>경고 및 주의</div>
-            <div style={{ fontSize: '1.4rem', fontWeight: 'bold', color: '#60a5fa', marginTop: '0.2rem' }}>
+        <div className="card stat-card" style={{ padding: '0.85rem 1rem', borderLeft: '3px solid #3b82f6' }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>경고 및 주의</div>
+            <div style={{ fontSize: '1.35rem', fontWeight: 'bold', color: '#60a5fa', marginTop: '0.2rem' }}>
               {warningCount}건
             </div>
           </div>
-          <FileText size={26} color="#60a5fa" style={{ opacity: 0.8 }} />
+          <FileText size={22} color="#60a5fa" style={{ opacity: 0.8, flexShrink: 0 }} />
         </div>
 
-        <div className="card stat-card" style={{ padding: '1rem', borderLeft: '3px solid var(--success)' }}>
-          <div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>징계부가금 총 부과액</div>
-            <div style={{ fontSize: '1.25rem', fontWeight: 'bold', color: 'var(--success)', marginTop: '0.2rem' }}>
+        <div className="card stat-card" style={{ padding: '0.85rem 1rem', borderLeft: '3px solid var(--success)' }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>징계부가금 총액</div>
+            <div style={{ fontSize: '1.2rem', fontWeight: 'bold', color: 'var(--success)', marginTop: '0.2rem', whiteSpace: 'nowrap' }}>
               {totalPenaltySum.toLocaleString()}원
             </div>
           </div>

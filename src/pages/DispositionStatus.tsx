@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { loadDb, saveCases, CASE_STATUS_LABELS } from '../mockDb';
 import type { Case } from '../mockDb';
-import { Gavel, Search, Eye, Plus, Minus } from 'lucide-react';
+import { Gavel, Search, Eye, Plus, Minus, Trash2 } from 'lucide-react';
 
 export default function DispositionStatus() {
   const navigate = useNavigate();
@@ -42,6 +42,14 @@ export default function DispositionStatus() {
         c => c.intakeRoute === '감찰 처분' || c.intakeRoute === '감사 처분'
       )
     );
+  };
+
+  const handleDeleteCase = (caseItem: Case) => {
+    if (!confirm(`'${caseItem.caseNumber}' 처분 건을 삭제하시겠습니까?`)) return;
+    const db = loadDb();
+    const nextCases = db.cases.filter(item => item.id !== caseItem.id);
+    saveCases(nextCases);
+    setCases(prev => prev.filter(item => item.id !== caseItem.id));
   };
 
   const filtered = cases.filter(c => {
@@ -141,25 +149,25 @@ export default function DispositionStatus() {
       </div>
 
       {/* 처분현황 리스트 */}
-      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
+      <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
           <thead>
             <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', textAlign: 'left' }}>
-              <th style={{ padding: '0.85rem 1rem', width: '140px' }}>처분번호</th>
-              <th style={{ padding: '0.85rem 1rem', width: '110px' }}>처분 구분</th>
-              <th style={{ padding: '0.85rem 1rem', width: '180px' }}>대상자</th>
-              <th style={{ padding: '0.85rem 1rem' }}>비위유형 / 처분 사유</th>
-              <th style={{ padding: '0.85rem 1rem', width: '140px' }}>처분결과</th>
-              <th style={{ padding: '0.85rem 1rem', width: '165px', textAlign: 'center' }}>윤리검증위원회 정보제공</th>
-              <th style={{ padding: '0.85rem 1rem', width: '110px' }}>진행 상태</th>
-              <th style={{ padding: '0.85rem 1rem', width: '110px' }}>등록일</th>
-              <th style={{ padding: '0.85rem 1rem', width: '80px', textAlign: 'center' }}>조회</th>
+              <th style={{ padding: '0.75rem 0.65rem', whiteSpace: 'nowrap' }}>처분번호</th>
+              <th style={{ padding: '0.75rem 0.65rem', whiteSpace: 'nowrap' }}>구분</th>
+              <th style={{ padding: '0.75rem 0.65rem', whiteSpace: 'nowrap' }}>대상자</th>
+              <th style={{ padding: '0.75rem 0.65rem', whiteSpace: 'nowrap' }}>비위유형 / 처분 사유</th>
+              <th style={{ padding: '0.75rem 0.65rem', whiteSpace: 'nowrap' }}>처분결과</th>
+              <th style={{ padding: '0.75rem 0.65rem', textAlign: 'center', whiteSpace: 'nowrap' }}>윤리검증 정보제공</th>
+              <th style={{ padding: '0.75rem 0.65rem', whiteSpace: 'nowrap' }}>진행 상태</th>
+              <th style={{ padding: '0.75rem 0.65rem', whiteSpace: 'nowrap' }}>등록일</th>
+              <th style={{ padding: '0.75rem 0.65rem', textAlign: 'center', whiteSpace: 'nowrap' }}>관리</th>
             </tr>
           </thead>
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={8} style={{ padding: '3rem', textAlign: 'center', color: '#64748b' }}>
+                <td colSpan={9} style={{ padding: '3rem', textAlign: 'center', color: '#64748b' }}>
                   조건에 해당하는 처분 결과 내역이 없습니다.
                 </td>
               </tr>
@@ -172,83 +180,98 @@ export default function DispositionStatus() {
                   onMouseEnter={e => (e.currentTarget.style.background = '#f8fafc')}
                   onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
                 >
-                  <td style={{ padding: '0.85rem 1rem', fontWeight: 'bold', color: '#0f172a' }}>
+                  <td style={{ padding: '0.75rem 0.65rem', fontWeight: 'bold', color: '#0f172a', whiteSpace: 'nowrap' }}>
                     {c.caseNumber}
                   </td>
-                  <td style={{ padding: '0.85rem 1rem' }}>
+                  <td style={{ padding: '0.75rem 0.65rem', whiteSpace: 'nowrap' }}>
                     <span
                       style={{
-                        padding: '0.2rem 0.55rem',
+                        padding: '0.18rem 0.45rem',
                         borderRadius: '999px',
-                        fontSize: '0.76rem',
+                        fontSize: '0.74rem',
                         fontWeight: 'bold',
                         background: c.intakeRoute === '감찰 처분' ? '#eff6ff' : '#f5f3ff',
                         color: c.intakeRoute === '감찰 처분' ? 'var(--primary)' : '#7c3aed',
+                        whiteSpace: 'nowrap',
                       }}
                     >
                       {c.intakeRoute}
                     </span>
                   </td>
-                  <td style={{ padding: '0.85rem 1rem', color: '#1e293b', fontWeight: 500 }}>
+                  <td style={{ padding: '0.75rem 0.65rem', color: '#1e293b', fontWeight: 500, whiteSpace: 'nowrap' }}>
                     {c.targetPersonNames || '-'}
                   </td>
-                  <td style={{ padding: '0.85rem 1rem', color: '#334155' }}>
+                  <td style={{ padding: '0.75rem 0.65rem', color: '#334155', maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={c.violationType}>
                     {c.violationType}
                   </td>
-                  <td style={{ padding: '0.85rem 1rem', whiteSpace: 'nowrap' }}>
+                  <td style={{ padding: '0.75rem 0.65rem', whiteSpace: 'nowrap' }}>
                     {c.finalDisposition ? (
-                      <span style={{ color: 'var(--primary)', fontWeight: 'bold', fontSize: '0.84rem' }}>
+                      <span style={{ color: 'var(--primary)', fontWeight: 'bold', fontSize: '0.82rem' }}>
                         {c.finalDisposition}
                       </span>
                     ) : (
-                      <span style={{ padding: '0.2rem 0.55rem', borderRadius: '999px', background: '#fef3c7', color: '#b45309', fontSize: '0.76rem', fontWeight: 'bold' }}>
+                      <span style={{ padding: '0.18rem 0.45rem', borderRadius: '999px', background: '#fef3c7', color: '#b45309', fontSize: '0.74rem', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
                         진행 중
                       </span>
                     )}
                   </td>
-                  <td style={{ padding: '0.85rem 1rem', textAlign: 'center', whiteSpace: 'nowrap' }} onClick={e => e.stopPropagation()}>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <td style={{ padding: '0.75rem 0.65rem', textAlign: 'center', whiteSpace: 'nowrap' }} onClick={e => e.stopPropagation()}>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
                       <button
                         type="button"
                         className="btn btn-outline"
-                        style={{ padding: '0.2rem 0.4rem', minWidth: 'unset', display: 'inline-flex', alignItems: 'center' }}
+                        style={{ padding: '0.18rem 0.35rem', minWidth: 'unset', display: 'inline-flex', alignItems: 'center' }}
                         onClick={() => handleUpdateEthicsCount(c.id, -1)}
                         title="정보제공 횟수 감소"
                       >
-                        <Minus size={12} />
+                        <Minus size={11} />
                       </button>
-                      <span style={{ minWidth: '34px', fontWeight: 'bold', color: (c.ethicsCommitteeCount || 0) > 0 ? 'var(--primary)' : '#64748b' }}>
+                      <span style={{ minWidth: '30px', fontWeight: 'bold', fontSize: '0.82rem', color: (c.ethicsCommitteeCount || 0) > 0 ? 'var(--primary)' : '#64748b' }}>
                         {c.ethicsCommitteeCount || 0}회
                       </span>
                       <button
                         type="button"
                         className="btn btn-outline"
-                        style={{ padding: '0.2rem 0.4rem', minWidth: 'unset', display: 'inline-flex', alignItems: 'center' }}
+                        style={{ padding: '0.18rem 0.35rem', minWidth: 'unset', display: 'inline-flex', alignItems: 'center' }}
                         onClick={() => handleUpdateEthicsCount(c.id, 1)}
                         title="정보제공 횟수 추가"
                       >
-                        <Plus size={12} />
+                        <Plus size={11} />
                       </button>
                     </div>
                   </td>
-                  <td style={{ padding: '0.85rem 1rem' }}>
+                  <td style={{ padding: '0.75rem 0.65rem', whiteSpace: 'nowrap' }}>
                     <span className={`badge ${!c.finalDisposition ? 'DISPOSITION' : c.status}`}>{getStatusLabel(c)}</span>
                   </td>
-                  <td style={{ padding: '0.85rem 1rem', color: '#64748b', fontSize: '0.82rem' }}>
+                  <td style={{ padding: '0.75rem 0.65rem', color: '#64748b', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
                     {c.incidentDate}
                   </td>
-                  <td style={{ padding: '0.85rem 1rem', textAlign: 'center' }}>
-                    <button
-                      type="button"
-                      className="btn btn-outline"
-                      style={{ padding: '0.25rem 0.55rem', fontSize: '0.76rem', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
-                      onClick={e => {
-                        e.stopPropagation();
-                        navigate(`/cases/${c.id}`);
-                      }}
-                    >
-                      <Eye size={13} /> 조회
-                    </button>
+                  <td style={{ padding: '0.75rem 0.5rem', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        style={{ padding: '0.22rem 0.5rem', fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', gap: '0.2rem', whiteSpace: 'nowrap' }}
+                        onClick={e => {
+                          e.stopPropagation();
+                          navigate(`/cases/${c.id}`);
+                        }}
+                      >
+                        <Eye size={12} /> 조회
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        style={{ padding: '0.22rem 0.4rem', fontSize: '0.75rem', color: 'var(--danger)', borderColor: 'rgba(220, 38, 38, 0.35)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                        onClick={e => {
+                          e.stopPropagation();
+                          handleDeleteCase(c);
+                        }}
+                        title="처분 건 삭제"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))

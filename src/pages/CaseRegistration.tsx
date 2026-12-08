@@ -103,10 +103,12 @@ export default function CaseRegistration() {
   }, [location.search]);
 
   const currentYear = new Date().getFullYear();
-  const effectiveDeptCode = inspectionType === '직무감찰' 
+  const effectiveDeptCode = inspectionType === '직무감찰'
     ? (targetDepartment.substring(0, 2) || '직무')
     : deptCode;
-  const simulatedCaseNum = `${currentYear}-${intakeRoute}-${effectiveDeptCode}-${String(Math.floor(Math.random() * 1000)).padStart(3, '0')}`;
+  const casePrefix = `${currentYear}-${inspectionType}-`;
+  const nextSeq = String((loadDb().cases.filter(c => (c.caseNumber || '').startsWith(casePrefix)).length) + 1).padStart(3, '0');
+  const simulatedCaseNum = `${casePrefix}${nextSeq}`;
 
   // 인물 선택 핸들러
   const handleSelectPerson = (sub: Subject) => {
@@ -383,7 +385,7 @@ export default function CaseRegistration() {
                   <Search size={16} color="var(--primary)" />
                   <input
                     type="text"
-                    placeholder="등록된 인원 검색(이름, 군번/사번 입력 시 자동 채우기)..."
+                    placeholder="등록된 인원 검색(이름, 군번/순번 입력 시 자동 채우기)..."
                     value={searchPersonTerm}
                     onChange={e => setSearchPersonTerm(e.target.value)}
                     style={{
@@ -451,7 +453,7 @@ export default function CaseRegistration() {
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                   <div>
-                    <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>군번/사번 *</label>
+                    <label style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>군번/순번 *</label>
                     <input type="text" className="form-input" value={militaryId} onChange={e => setMilitaryId(e.target.value)} placeholder="예: 2015-12345" required />
                   </div>
                   <div>
@@ -646,7 +648,7 @@ export default function CaseRegistration() {
                             onChange={e => updateTaskTarget(i, 'rank', e.target.value)}
                           />
                           <input
-                            placeholder="군번/사번"
+                            placeholder="군번/순번"
                             className="form-input"
                             style={{ flex: 1.2, minWidth: '95px', margin: 0, padding: '0.45rem' }}
                             value={tgt.militaryId}
@@ -689,7 +691,7 @@ export default function CaseRegistration() {
             ) : (
               references.map((r, i) => (
                 <div key={i} style={{ padding: '0.85rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '0.5rem', marginBottom: '0.75rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                  <input placeholder="사번/군번" className="form-input" style={{ flex: 1, minWidth: '90px', margin: 0 }} value={r.militaryId} onChange={e=>updateRef(i, 'militaryId', e.target.value)} />
+                  <input placeholder="군번/순번" className="form-input" style={{ flex: 1, minWidth: '90px', margin: 0 }} value={r.militaryId} onChange={e=>updateRef(i, 'militaryId', e.target.value)} />
                   <input placeholder="성명" className="form-input" style={{ flex: 1, minWidth: '90px', margin: 0 }} value={r.name} onChange={e=>updateRef(i, 'name', e.target.value)} />
                   <input placeholder="소속/직급" className="form-input" style={{ flex: 1.2, minWidth: '100px', margin: 0 }} value={r.affiliation} onChange={e=>updateRef(i, 'affiliation', e.target.value)} />
                   <button type="button" className="btn" style={{ background: 'var(--danger)', color: 'white', padding: '0.5rem' }} onClick={()=>removeRef(i)}><Trash2 size={16}/></button>
@@ -1008,7 +1010,7 @@ export default function CaseRegistration() {
                                 </span>
                               </div>
                               <div style={{ fontSize: '0.8rem', color: '#475569' }}>
-                                {sub.departmentGroup || ''} {sub.affiliation} │ 군번/사번: {sub.militaryId}
+                                {sub.departmentGroup || ''} {sub.affiliation} │ 군번/순번: {sub.militaryId}
                               </div>
                             </div>
                           </div>

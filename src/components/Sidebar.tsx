@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import shieldLogoImg from '../assets/shield-logo.png';
+import dcaLogoImg from '../assets/dca-logo.webp';
 import {
   LayoutDashboard,
   Users,
   ShieldAlert,
   ChevronDown,
   ChevronRight,
-  FileText,
   ShieldCheck,
   Scale,
   Briefcase,
@@ -21,12 +20,12 @@ import {
 
 const CASE_STAGES = [
   { label: '1. 조사 계획', path: '/cases/stage/1' },
-  { label: '2. 본조사(증거/출석)', path: '/cases/stage/2' },
+  { label: '2. 본조사', path: '/cases/stage/2' },
   { label: '3. 조사 결과', path: '/cases/stage/3' },
 ];
 
 const DISPOSITION_MENUS = [
-  { label: '1. 처분심의', path: '/cases/stage/4' },
+  { label: '1. 처분 심의', path: '/cases/stage/4' },
   { label: '2. 처분 재심의', path: '/cases/stage/5' },
   { label: '3. 처분 결과', path: '/disposition/status' },
 ];
@@ -82,16 +81,17 @@ export default function Sidebar() {
         title="메인화면으로 이동"
       >
         <img
-          src={shieldLogoImg}
-          alt="국방감찰 로고"
+          src={dcaLogoImg}
+          alt="국방방첩본부 로고"
           style={{
-            width: '28px',
-            height: '32px',
+            width: '30px',
+            height: '30px',
             objectFit: 'contain',
             display: 'inline-block',
+            borderRadius: '50%',
           }}
         />
-        감찰정보시스템
+        감찰ㆍ감사정보 시스템
       </Link>
 
       <nav className="nav-links">
@@ -174,13 +174,6 @@ export default function Sidebar() {
 
                 {casesOpen && (
                   <div style={{ marginLeft: '1.25rem', marginTop: '0.2rem', display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                    <Link
-                      to="/cases"
-                      className={`nav-link ${location.pathname === '/cases' ? 'active' : ''}`}
-                      style={{ fontSize: '0.82rem', padding: '0.35rem 0.75rem' }}
-                    >
-                      <FileText size={14} /> 사건 목록 전체
-                    </Link>
                     {CASE_STAGES.map(stage => (
                       <Link
                         key={stage.label}

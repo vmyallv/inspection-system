@@ -253,16 +253,16 @@ export default function Cases() {
                           {c.summary}
                         </div>
                       </td>
-                      <td style={{ padding: '0.75rem', textAlign: 'center' }}>
+                      <td style={{ padding: '0.75rem', textAlign: 'center', whiteSpace: 'nowrap' }}>
                         <button
                           className="btn btn-outline"
-                          style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
+                          style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap', flexShrink: 0 }}
                           onClick={(e) => {
                             e.stopPropagation();
                             navigate(`/cases/${c.id}`);
                           }}
                         >
-                          상세보기 <ChevronRight size={13} />
+                          상세보기 <ChevronRight size={13} style={{ flexShrink: 0 }} />
                         </button>
                       </td>
                     </tr>
