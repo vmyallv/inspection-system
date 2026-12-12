@@ -198,6 +198,7 @@ export interface Case {
   id: string;
   caseNumber: string;
   relatedCaseNumber?: string; // 처분 등록 시 입력한 연계 사건번호
+  attachments?: { id: string; name: string; size: string; dataUrl?: string }[]; // 사건 등록 시 첨부파일
   mainInvestigations?: MainInvestigationRecord[];
   intakeRoute: string;
   inspectionType?: InspectionType; // '대인감찰' | '직무감찰' (기본: '대인감찰')

@@ -16,6 +16,7 @@ import {
   Gavel,
   MessageSquare,
   UserCog,
+  UserCheck,
 } from 'lucide-react';
 
 const CASE_STAGES = [
@@ -277,6 +278,12 @@ export default function Sidebar() {
         <Link to="/disciplinary" className={`nav-link ${location.pathname === '/disciplinary' ? 'active' : ''}`}>
           <Scale size={20} color="#f59e0b" />
           징계 현황
+        </Link>
+
+        {/* 입회 관리 (징계 현황 아래 메인 메뉴) */}
+        <Link to="/witness" className={`nav-link ${location.pathname === '/witness' ? 'active' : ''}`}>
+          <UserCheck size={20} color="#38bdf8" />
+          입회 관리
         </Link>
 
         {/* 6. 게시판 */}

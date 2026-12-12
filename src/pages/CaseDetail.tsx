@@ -358,6 +358,22 @@ export default function CaseDetail() {
           </span>
           {caseData.summary}
         </div>
+        {caseData.attachments && caseData.attachments.length > 0 && (
+          <div style={{ marginTop: '0.65rem', display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '0.78rem', fontWeight: 'bold', color: '#475569' }}>등록 첨부파일:</span>
+            {caseData.attachments.map(att => (
+              <button
+                key={att.id}
+                type="button"
+                className="btn btn-outline"
+                style={{ padding: '0.2rem 0.55rem', fontSize: '0.76rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: 'var(--primary)', borderColor: '#bfdbfe', background: '#eff6ff' }}
+                onClick={() => triggerFileDownload(att.name, att.dataUrl)}
+              >
+                <Download size={12} /> {att.name} ({att.size})
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* 감찰조사 진행관리 3단계 워크플로우 탭 바 (처분심의/재심의 단계에서는 숨김) */}
@@ -1023,27 +1039,16 @@ export default function CaseDetail() {
                 <h3 style={{ marginBottom: '0.85rem', fontSize: '1rem' }}>조사관 종합 처분 의견서</h3>
                 <div style={{ marginBottom: '0.75rem' }}>
                   <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.3rem', fontWeight: 600 }}>
-                    처분 의견 선택 *
+                    처분 의견 *
                   </label>
-                  <select
+                  <input
+                    type="text"
                     className="form-input"
                     style={{ margin: 0 }}
+                    placeholder="예: 중징계(정직), 경징계(견책), 경고, 주의, 혐의없음 등 직접 입력"
                     value={caseData.recommendedDisposition || ''}
-                    onChange={e => updateCase({ recommendedDisposition: e.target.value }, `조사관 처분 의견 선택: ${e.target.value}`)}
-                  >
-                    <option value="">처분 의견 선택</option>
-                    <option value="중징계(파면)">중징계(파면)</option>
-                    <option value="중징계(해임)">중징계(해임)</option>
-                    <option value="중징계(강등)">중징계(강등)</option>
-                    <option value="중징계(정직)">중징계(정직)</option>
-                    <option value="경징계(감봉)">경징계(감봉)</option>
-                    <option value="경징계(견책)">경징계(견책)</option>
-                    <option value="경고">경고</option>
-                    <option value="주의">주의</option>
-                    <option value="혐의없음">혐의없음</option>
-                    <option value="시정요구 / 개선권고">시정요구 / 개선권고</option>
-                    <option value="통보(제도개선)">통보(제도개선)</option>
-                  </select>
+                    onChange={e => updateCase({ recommendedDisposition: e.target.value }, `조사관 처분 의견 입력: ${e.target.value}`)}
+                  />
                 </div>
                 <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.3rem', fontWeight: 600 }}>
                   관련 법규, 양정 기준 및 조사관 종합 검토 의견

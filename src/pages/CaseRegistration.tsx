@@ -16,7 +16,8 @@ import {
   Check,
   Briefcase,
   Users,
-  Info
+  Info,
+  Paperclip
 } from 'lucide-react';
 
 const VIOLATION_TYPES = [
@@ -71,6 +72,7 @@ export default function CaseRegistration() {
   const [incidentDate, setIncidentDate] = useState(new Date().toISOString().split('T')[0]);
   const [selectedViolations, setSelectedViolations] = useState<string[]>([VIOLATION_TYPES[0]]);
   const [summary, setSummary] = useState('');
+  const [attachments, setAttachments] = useState<{ id: string; name: string; size: string; dataUrl?: string }[]>([]);
 
   const toggleViolation = (type: string) => {
     if (selectedViolations.includes(type)) {
@@ -185,7 +187,8 @@ export default function CaseRegistration() {
           investigatorId: 'A01',
           violationType: selectedViolations.join(', '),
           incidentDate,
-          summary
+          summary,
+          attachments: attachments.length > 0 ? attachments : undefined,
         }
       );
 
@@ -238,7 +241,8 @@ export default function CaseRegistration() {
           investigatorId: 'A01',
           violationType: selectedViolations.join(', '),
           incidentDate,
-          summary
+          summary,
+          attachments: attachments.length > 0 ? attachments : undefined,
         },
         additionalSubjects
       );
@@ -786,6 +790,92 @@ export default function CaseRegistration() {
                   : "제보 내용, 포착 경위, 혐의 비위사실을 구체적으로 기술하세요. 이 내용은 다음 단계인 '조사 계획'으로 자동 연동됩니다."}
                 required
               />
+            </div>
+
+            {/* 첨부 파일 등록 영역 */}
+            <div style={{
+              background: '#f8fafc',
+              border: '1px dashed #93c5fd',
+              borderRadius: '0.5rem',
+              padding: '0.9rem 1rem',
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <label style={{ fontSize: '0.82rem', fontWeight: 'bold', color: '#1e293b', margin: 0, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <Paperclip size={15} color="var(--primary)" /> 관련 첨부파일 등록 (선택 · 다중 첨부 가능)
+                </label>
+                <input
+                  type="file"
+                  id="case-reg-attachments"
+                  multiple
+                  style={{ display: 'none' }}
+                  onChange={e => {
+                    const files = e.target.files;
+                    if (!files || files.length === 0) return;
+                    Array.from(files).forEach(file => {
+                      const sizeStr = file.size < 1024 * 1024
+                        ? `${Math.max(1, Math.round(file.size / 1024))}KB`
+                        : `${(file.size / (1024 * 1024)).toFixed(1)}MB`;
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        setAttachments(prev => [
+                          ...prev,
+                          {
+                            id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                            name: file.name,
+                            size: sizeStr,
+                            dataUrl: typeof reader.result === 'string' ? reader.result : undefined,
+                          },
+                        ]);
+                      };
+                      reader.readAsDataURL(file);
+                    });
+                    e.target.value = '';
+                  }}
+                />
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => document.getElementById('case-reg-attachments')?.click()}
+                  style={{ fontSize: '0.8rem', padding: '0.35rem 0.75rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', background: '#ffffff' }}
+                >
+                  <Paperclip size={14} /> 파일 선택...
+                </button>
+              </div>
+              {attachments.length === 0 ? (
+                <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                  제보서, 공문, 참고 자료 등 사건 관련 첨부파일을 여러 개 등록할 수 있습니다.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginTop: '0.5rem' }}>
+                  {attachments.map(att => (
+                    <div
+                      key={att.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        padding: '0.45rem 0.7rem',
+                        background: '#ffffff',
+                        border: '1px solid #e2e8f0',
+                        borderRadius: '0.4rem',
+                        fontSize: '0.82rem',
+                      }}
+                    >
+                      <span style={{ color: '#0f172a', fontWeight: 500 }}>
+                        {att.name} <span style={{ color: '#64748b', fontSize: '0.76rem' }}>({att.size})</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setAttachments(prev => prev.filter(item => item.id !== att.id))}
+                        style={{ background: 'transparent', border: 'none', color: 'var(--danger)', cursor: 'pointer', display: 'flex' }}
+                        title="첨부파일 제거"
+                      >
+                        <X size={15} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <button type="submit" className="btn btn-primary" style={{ marginTop: '0.5rem', justifyContent: 'center', padding: '0.9rem', fontSize: '0.95rem' }}>
