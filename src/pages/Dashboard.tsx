@@ -75,6 +75,18 @@ export default function Dashboard() {
     setAppealFilter('ALL');
   };
 
+  const getInspectorName = (c: Case) => {
+    if (c.preliminaryPlan?.personnel) return c.preliminaryPlan.personnel;
+    const map: Record<string, string> = {
+      A01: '김감찰관',
+      A02: '이조사관',
+      A03: '박감찰관',
+      A04: '최감찰관',
+      'inv-1': '김감찰관',
+    };
+    return map[c.investigatorId] || c.investigatorId || '담당 감찰관';
+  };
+
   // 정렬 핸들러
   const handleSort = (field: typeof sortBy) => {
     if (sortBy === field) {
@@ -345,21 +357,22 @@ export default function Dashboard() {
         </div>
 
         <div className="table-container">
-          <table style={{ width: '100%', fontSize: '0.85rem' }}>
+          <table style={{ width: '100%', fontSize: '0.81rem', borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--surface-border)' }}>
-                <th style={{ padding: '0.7rem' }}>사건번호</th>
-                <th style={{ padding: '0.7rem' }}>발생일자</th>
-                <th style={{ padding: '0.7rem' }}>관련자(대상자)</th>
-                <th style={{ padding: '0.7rem', whiteSpace: 'nowrap', minWidth: '150px' }}>비위 유형</th>
-                <th style={{ padding: '0.7rem' }}>현재 진행 단계</th>
-                <th style={{ padding: '0.7rem', textAlign: 'center' }}>상세 진입</th>
+                <th style={{ padding: '0.6rem 0.5rem', whiteSpace: 'nowrap' }}>사건번호</th>
+                <th style={{ padding: '0.6rem 0.5rem', whiteSpace: 'nowrap' }}>발생일자</th>
+                <th style={{ padding: '0.6rem 0.5rem', whiteSpace: 'nowrap' }}>관련자(대상자)</th>
+                <th style={{ padding: '0.6rem 0.5rem', whiteSpace: 'nowrap' }}>담당 감찰관</th>
+                <th style={{ padding: '0.6rem 0.5rem', whiteSpace: 'nowrap' }}>비위 유형</th>
+                <th style={{ padding: '0.6rem 0.5rem', whiteSpace: 'nowrap' }}>진행 단계</th>
+                <th style={{ padding: '0.6rem 0.45rem', textAlign: 'center', whiteSpace: 'nowrap' }}>조회</th>
               </tr>
             </thead>
             <tbody>
               {filteredActiveCases.length === 0 ? (
                 <tr>
-                  <td colSpan={6} style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
+                  <td colSpan={7} style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
                     해당 연도에 진행 중인 사건이 없습니다.
                   </td>
                 </tr>
@@ -370,67 +383,69 @@ export default function Dashboard() {
                     <tr
                       key={c.id}
                       onClick={() => navigate(`/cases/${c.id}`)}
-                      style={{ cursor: 'pointer', transition: 'background 0.15s' }}
+                      style={{ cursor: 'pointer', transition: 'background 0.15s', borderBottom: '1px solid #f1f5f9' }}
                       onMouseEnter={e => (e.currentTarget.style.background = 'rgba(59, 130, 246, 0.08)')}
                       onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
                     >
-                      <td style={{ fontWeight: '600', padding: '0.7rem', color: 'var(--text-main)' }}>{c.caseNumber}</td>
-                      <td style={{ fontSize: '0.82rem', color: 'var(--text-muted)', padding: '0.7rem' }}>{c.incidentDate}</td>
-                      <td style={{ padding: '0.7rem' }}>
+                      <td style={{ fontWeight: '600', padding: '0.6rem 0.5rem', color: 'var(--text-main)', whiteSpace: 'nowrap' }}>{c.caseNumber}</td>
+                      <td style={{ fontSize: '0.78rem', color: 'var(--text-muted)', padding: '0.6rem 0.5rem', whiteSpace: 'nowrap' }}>{c.incidentDate}</td>
+                      <td style={{ padding: '0.6rem 0.5rem', maxWidth: '175px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {c.inspectionType === '직무감찰' && c.hasTargetPersons === false ? (
                           <>
                             <strong style={{ color: '#64748b' }}>대상자 없음</strong>{' '}
-                            <span style={{ fontSize: '0.78rem', color: '#8b5cf6' }}>({c.targetDepartment || c.departmentCode})</span>
+                            <span style={{ fontSize: '0.74rem', color: '#8b5cf6' }}>({c.targetDepartment || c.departmentCode})</span>
                           </>
                         ) : c.targetPersonNames ? (
                           <>
                             <strong>{c.targetPersonNames}</strong>{' '}
-                            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>({c.targetDepartment || c.departmentCode || c.intakeRoute})</span>
+                            <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>({c.targetDepartment || c.departmentCode || c.intakeRoute})</span>
                           </>
                         ) : (
                           <>
                             <strong>{subject?.name || '미등록'}</strong>{' '}
-                            {subject && <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>({subject.affiliation} · {subject.rank})</span>}
+                            {subject && <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>({subject.affiliation} · {subject.rank})</span>}
                           </>
                         )}
                       </td>
-                      <td style={{ padding: '0.7rem', whiteSpace: 'nowrap' }}>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', alignItems: 'center' }}>
-                          {(c.violationType || '').split(',').map(s => s.trim()).filter(Boolean).map((v, i) => (
-                            <span
-                              key={i}
-                              style={{
-                                display: 'inline-block',
-                                whiteSpace: 'nowrap',
-                                padding: '0.2rem 0.55rem',
-                                borderRadius: '0.35rem',
-                                background: '#f1f5f9',
-                                color: '#0f172a',
-                                fontWeight: '600',
-                                fontSize: '0.78rem',
-                                border: '1px solid #cbd5e1',
-                              }}
-                            >
-                              {v}
-                            </span>
-                          ))}
-                        </div>
+                      <td style={{ padding: '0.6rem 0.5rem', color: '#334155', fontSize: '0.78rem', maxWidth: '115px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={getInspectorName(c)}>
+                        {getInspectorName(c)}
                       </td>
-                      <td style={{ padding: '0.7rem' }}>
-                        <span className={`badge ${c.status}`}>
+                      <td style={{ padding: '0.6rem 0.5rem', maxWidth: '165px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={c.violationType}>
+                        <span
+                          style={{
+                            display: 'inline-block',
+                            maxWidth: '155px',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                            padding: '0.18rem 0.5rem',
+                            borderRadius: '0.35rem',
+                            background: '#f1f5f9',
+                            color: '#0f172a',
+                            fontWeight: '600',
+                            fontSize: '0.75rem',
+                            border: '1px solid #cbd5e1',
+                            verticalAlign: 'middle',
+                          }}
+                        >
+                          {c.violationType}
+                        </span>
+                      </td>
+                      <td style={{ padding: '0.6rem 0.5rem', whiteSpace: 'nowrap' }}>
+                        <span className={`badge ${c.status}`} style={{ whiteSpace: 'nowrap' }}>
                           {CASE_STATUS_LABELS[c.status] || c.status}
                         </span>
                       </td>
-                      <td style={{ padding: '0.7rem', textAlign: 'center' }}>
+                      <td style={{ padding: '0.6rem 0.45rem', textAlign: 'center', whiteSpace: 'nowrap' }}>
                         <button
                           className="btn btn-outline"
-                          style={{ padding: '0.25rem 0.55rem', fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
+                          style={{ padding: '0.22rem 0.5rem', fontSize: '0.74rem', display: 'inline-flex', alignItems: 'center', gap: '0.15rem', whiteSpace: 'nowrap' }}
                           onClick={(e) => {
                             e.stopPropagation();
                             navigate(`/cases/${c.id}`);
                           }}
                         >
-                          조회 <ChevronRight size={13} />
+                          조회 <ChevronRight size={12} />
                         </button>
                       </td>
                     </tr>
@@ -673,6 +688,7 @@ export default function Dashboard() {
                         관련자(사람) <ArrowUpDown size={13} color="var(--text-muted)" />
                       </span>
                     </th>
+                    <th style={{ padding: '0.8rem 0.7rem', whiteSpace: 'nowrap' }}>담당 감찰관</th>
                     <th style={{ padding: '0.8rem 0.7rem', whiteSpace: 'nowrap', minWidth: '160px' }}>비위 유형</th>
                     <th
                       onClick={() => handleSort('incidentDate')}
@@ -781,6 +797,9 @@ export default function Dashboard() {
                               </div>
                             </div>
                           )}
+                        </td>
+                        <td style={{ padding: '0.75rem', color: '#334155', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
+                          {getInspectorName(c)}
                         </td>
                         <td style={{ padding: '0.75rem', whiteSpace: 'nowrap' }}>
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', alignItems: 'center' }}>

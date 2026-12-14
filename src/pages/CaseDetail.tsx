@@ -1219,6 +1219,97 @@ export default function CaseDetail() {
               </div>
             </div>
 
+            {/* 처분심의 결과 관련 파일 업로드 영역 */}
+            <div className="inner-card" style={{ marginBottom: '1.25rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <h3 style={{ margin: 0, fontSize: '0.96rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <Upload size={16} color="var(--primary)" /> 처분심의 의결서 및 관련 파일 업로드
+                </h3>
+                <input
+                  type="file"
+                  id="disposition-files-input"
+                  multiple
+                  style={{ display: 'none' }}
+                  onChange={e => {
+                    const files = e.target.files;
+                    if (!files || files.length === 0) return;
+                    Array.from(files).forEach(file => {
+                      const sizeStr = file.size < 1024 * 1024
+                        ? `${Math.max(1, Math.round(file.size / 1024))}KB`
+                        : `${(file.size / (1024 * 1024)).toFixed(1)}MB`;
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        const newFile = {
+                          id: `df-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                          name: file.name,
+                          size: sizeStr,
+                          dataUrl: typeof reader.result === 'string' ? reader.result : undefined,
+                        };
+                        updateCase(
+                          { dispositionFiles: [...(caseData.dispositionFiles || []), newFile] },
+                          `처분심의 관련 파일 업로드: ${file.name}`
+                        );
+                      };
+                      reader.readAsDataURL(file);
+                    });
+                    e.target.value = '';
+                  }}
+                />
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  style={{ fontSize: '0.82rem', padding: '0.35rem 0.75rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', background: '#ffffff' }}
+                  onClick={() => document.getElementById('disposition-files-input')?.click()}
+                >
+                  <Upload size={14} /> 파일 선택 및 업로드
+                </button>
+              </div>
+              {(!caseData.dispositionFiles || caseData.dispositionFiles.length === 0) ? (
+                <div style={{ fontSize: '0.82rem', color: '#64748b', padding: '0.65rem', background: '#ffffff', borderRadius: '0.4rem', border: '1px dashed #cbd5e1', textAlign: 'center' }}>
+                  등록된 처분심의 관련 파일이 없습니다. (의결서, 처분 통보서 등 첨부 가능)
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                  {caseData.dispositionFiles.map(f => (
+                    <div
+                      key={f.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        padding: '0.5rem 0.75rem',
+                        background: '#ffffff',
+                        border: '1px solid #e2e8f0',
+                        borderRadius: '0.4rem',
+                        fontSize: '0.84rem',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => triggerFileDownload(f.name, f.dataUrl)}
+                        style={{ background: 'transparent', border: 'none', color: 'var(--primary)', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: 0 }}
+                      >
+                        <Download size={14} /> {f.name} <span style={{ color: '#64748b', fontWeight: 'normal', fontSize: '0.78rem' }}>({f.size})</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          updateCase(
+                            { dispositionFiles: (caseData.dispositionFiles || []).filter(item => item.id !== f.id) },
+                            `처분심의 파일 삭제: ${f.name}`
+                          );
+                        }}
+                        style={{ background: 'transparent', border: 'none', color: 'var(--danger)', cursor: 'pointer', display: 'flex' }}
+                        title="파일 삭제"
+                      >
+                        <X size={15} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {/* 하단 종결 처리 및 재심의 이동 */}
             <div style={{
               display: 'flex',

@@ -232,6 +232,7 @@ export interface Case {
   finalDisposition?: string;
   penaltyAmount?: number;
   dispositionDate?: string;
+  dispositionFiles?: { id: string; name: string; size: string; dataUrl?: string }[];
   ethicsCommitteeCount?: number;
   appealDeadline?: string;
   appealStatus?: 'NONE' | 'REQUESTED' | 'RESOLVED';

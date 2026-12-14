@@ -17,6 +17,7 @@ import {
   MessageSquare,
   UserCog,
   UserCheck,
+  Download,
 } from 'lucide-react';
 
 const CASE_STAGES = [
@@ -299,9 +300,32 @@ export default function Sidebar() {
         </Link>
       </nav>
 
-      <div style={{ marginTop: 'auto', padding: '1rem', background: 'rgba(255, 255, 255, 0.05)', borderRadius: '0.75rem' }}>
-        <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>독립망 프로토타입 v1.0</p>
-        <p style={{ fontSize: '0.8rem', color: 'var(--primary)', marginTop: '0.25rem' }}>접속자: 최고관리자(감찰관)</p>
+      <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+        <a
+          href="/감찰감사_정보시스템_기능구조도.xlsx"
+          download="감찰감사_정보시스템_기능구조도.xlsx"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '0.45rem',
+            padding: '0.65rem 0.85rem',
+            borderRadius: '0.6rem',
+            background: 'rgba(59, 130, 246, 0.2)',
+            border: '1px solid rgba(96, 165, 250, 0.45)',
+            color: '#93c5fd',
+            fontSize: '0.82rem',
+            fontWeight: 600,
+            textDecoration: 'none',
+            cursor: 'pointer',
+          }}
+        >
+          <Download size={15} /> 기능구조도 엑셀 다운로드
+        </a>
+        <div style={{ padding: '1rem', background: 'rgba(255, 255, 255, 0.05)', borderRadius: '0.75rem' }}>
+          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>독립망 프로토타입 v1.0</p>
+          <p style={{ fontSize: '0.8rem', color: 'var(--primary)', marginTop: '0.25rem' }}>접속자: 최고관리자(감찰관)</p>
+        </div>
       </div>
     </aside>
   );
