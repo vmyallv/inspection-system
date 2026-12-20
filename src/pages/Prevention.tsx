@@ -12,26 +12,17 @@ import {
   Paperclip,
 } from 'lucide-react';
 
-const RISK_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
-  '정상': { label: '정상', color: '#10b981', bg: 'rgba(16, 185, 129, 0.15)' },
-  '관심': { label: '관심', color: '#3b82f6', bg: 'rgba(59, 130, 246, 0.15)' },
-  '주의': { label: '주의', color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.15)' },
-  '중점관리': { label: '중점관리', color: '#ef4444', bg: 'rgba(239, 68, 68, 0.15)' },
-};
-
 export default function Prevention() {
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [logs, setLogs] = useState<PreventionActivityLog[]>([]);
 
-  // 검색 및 필터
+  // 검색
   const [searchTerm, setSearchTerm] = useState('');
-  const [riskFilter, setRiskFilter] = useState('ALL');
 
   // 신규 등록 폼 상태
   const [showForm, setShowForm] = useState(false);
   const [targetSubjectId, setTargetSubjectId] = useState('');
   const [actDate, setActDate] = useState(new Date().toISOString().split('T')[0]);
-  const [actRisk, setActRisk] = useState<'정상' | '관심' | '주의' | '중점관리'>('관심');
   const [actInspector, setActInspector] = useState('김감찰관');
   const [actContent, setActContent] = useState('');
   const [actAttachment, setActAttachment] = useState('');
@@ -65,7 +56,7 @@ export default function Prevention() {
     addPreventionLog({
       subjectId: targetSubjectId,
       date: actDate,
-      riskLevel: actRisk,
+      riskLevel: '정상',
       inspector: actInspector || '담당감찰관',
       content: finalContent,
     });
@@ -90,10 +81,7 @@ export default function Prevention() {
       (l.content || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
       (l.inspector || '').toLowerCase().includes(searchTerm.toLowerCase());
 
-    // 관리구분 필터
-    const matchRisk = riskFilter === 'ALL' || l.riskLevel === riskFilter;
-
-    return matchSearch && matchRisk;
+    return matchSearch;
   });
 
   // 엑셀(CSV) 저장 (활동구분, 후속조치 제외 및 '예방감찰 내용' 반영)
@@ -177,7 +165,7 @@ export default function Prevention() {
             <PlusCircle size={18} /> 신규 예방감찰 내용 등록
           </h3>
           <form onSubmit={handleAddLog} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr 1fr 1fr', gap: '0.75rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1.8fr 1fr 1fr', gap: '0.75rem' }}>
               <div style={{ position: 'relative' }}>
                 <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>
                   대상자 선택 (조직도) *
@@ -285,23 +273,6 @@ export default function Prevention() {
 
               <div>
                 <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>
-                  관리 구분 *
-                </label>
-                <select
-                  className="form-input"
-                  value={actRisk}
-                  onChange={e => setActRisk(e.target.value as any)}
-                  style={{ margin: 0 }}
-                >
-                  <option value="정상">정상</option>
-                  <option value="관심">관심</option>
-                  <option value="주의">주의</option>
-                  <option value="중점관리">중점관리</option>
-                </select>
-              </div>
-
-              <div>
-                <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.25rem' }}>
                   담당 감찰관/조사관
                 </label>
                 <input
@@ -389,12 +360,9 @@ export default function Prevention() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--primary)', fontWeight: 'bold', fontSize: '0.9rem' }}>
             <Filter size={16} /> 예방감찰 기록 검색 및 분류 필터
           </div>
-          {(searchTerm || riskFilter !== 'ALL') && (
+          {searchTerm && (
             <button
-              onClick={() => {
-                setSearchTerm('');
-                setRiskFilter('ALL');
-              }}
+              onClick={() => setSearchTerm('')}
               style={{
                 background: 'transparent',
                 border: 'none',
@@ -411,7 +379,7 @@ export default function Prevention() {
           )}
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '3fr 1fr', gap: '0.75rem' }}>
+        <div>
           {/* 사람/키워드 검색 */}
           <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
             <Search size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '0.75rem' }} />
@@ -430,22 +398,6 @@ export default function Prevention() {
                 fontSize: '0.85rem',
               }}
             />
-          </div>
-
-          {/* 관리구분 필터 */}
-          <div>
-            <select
-              className="form-input"
-              value={riskFilter}
-              onChange={e => setRiskFilter(e.target.value)}
-              style={{ margin: 0, padding: '0.55rem', fontSize: '0.85rem' }}
-            >
-              <option value="ALL">전체 관리구분</option>
-              <option value="중점관리">중점관리</option>
-              <option value="주의">주의</option>
-              <option value="관심">관심</option>
-              <option value="정상">정상</option>
-            </select>
           </div>
         </div>
 
@@ -466,14 +418,11 @@ export default function Prevention() {
           <p style={{ color: 'var(--text-muted)', fontSize: '1rem', marginBottom: '0.5rem' }}>
             검색 조건에 일치하는 예방감찰 기록이 없습니다.
           </p>
-          {(searchTerm || riskFilter !== 'ALL') && (
+          {searchTerm && (
             <button
               className="btn btn-outline"
               style={{ fontSize: '0.85rem' }}
-              onClick={() => {
-                setSearchTerm('');
-                setRiskFilter('ALL');
-              }}
+              onClick={() => setSearchTerm('')}
             >
               검색 필터 초기화
             </button>
@@ -488,7 +437,6 @@ export default function Prevention() {
                   <th style={{ padding: '0.85rem 0.75rem', textAlign: 'center', width: '50px' }}>순번</th>
                   <th style={{ padding: '0.85rem 0.75rem', textAlign: 'left', width: '110px', whiteSpace: 'nowrap' }}>활동일자</th>
                   <th style={{ padding: '0.85rem 0.75rem', textAlign: 'left', width: '220px', whiteSpace: 'nowrap' }}>대상자 (성명/계급/소속)</th>
-                  <th style={{ padding: '0.85rem 0.75rem', textAlign: 'center', width: '100px', whiteSpace: 'nowrap' }}>관리 구분</th>
                   <th style={{ padding: '0.85rem 0.75rem', textAlign: 'left' }}>예방감찰 내용</th>
                   <th style={{ padding: '0.85rem 0.75rem', textAlign: 'center', width: '110px', whiteSpace: 'nowrap' }}>담당관</th>
                 </tr>
@@ -496,7 +444,6 @@ export default function Prevention() {
               <tbody>
                 {filteredLogs.map((log, idx) => {
                   const subject = subjects.find(s => s.id === log.subjectId);
-                  const riskStyle = RISK_CONFIG[log.riskLevel] || RISK_CONFIG['정상'];
 
                   return (
                     <tr
@@ -544,21 +491,6 @@ export default function Prevention() {
                             </div>
                           </div>
                         </div>
-                      </td>
-
-                      {/* 관리 구분 배지 */}
-                      <td style={{ padding: '0.75rem', textAlign: 'center', whiteSpace: 'nowrap' }}>
-                        <span style={{
-                          padding: '0.25rem 0.6rem',
-                          borderRadius: '999px',
-                          fontWeight: 'bold',
-                          fontSize: '0.75rem',
-                          background: riskStyle.bg,
-                          color: riskStyle.color,
-                          border: `1px solid ${riskStyle.color}44`,
-                        }}>
-                          {log.riskLevel}
-                        </span>
                       </td>
 
                       {/* 예방감찰 내용 */}
