@@ -119,6 +119,10 @@ export default function CaseDetail() {
 
   const changeStatus = (newStatus: CaseStatus, targetTab?: number) => {
     if (!caseData) return;
+    if (newStatus === 'ARCHIVED' && !caseData.finalDisposition) {
+      alert('최종 처분 종류를 먼저 선택한 뒤 종결 처리해 주세요.');
+      return;
+    }
     updateCase({ status: newStatus }, `진행 단계 변경: ${caseData.status} -> ${newStatus}`);
     if (targetTab !== undefined) {
       setActiveTab(targetTab);

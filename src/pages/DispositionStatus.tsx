@@ -11,13 +11,15 @@ export default function DispositionStatus() {
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | '감찰 처분' | '감사 처분'>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'DISPOSITION' | 'APPEAL_REQ' | 'APPEAL_RES' | 'ARCHIVED'>('ALL');
 
+  const isFinalizedDisposition = (c: Case) =>
+    (c.intakeRoute === '감찰 처분' || c.intakeRoute === '감사 처분' || (c.caseNumber || '').includes('처분-')) &&
+    c.status === 'ARCHIVED' &&
+    Boolean(c.finalDisposition);
+
   useEffect(() => {
     const db = loadDb();
-    // 처분심의 대상자 등록 기준(감찰 처분 / 감사 처분) 데이터만 조회
-    const dispCases = db.cases.filter(
-      c => c.intakeRoute === '감찰 처분' || c.intakeRoute === '감사 처분'
-    );
-    setCases(dispCases);
+    // 최종 처분 확정(종결)이 완료된 감찰·감사 처분 건만 조회
+    setCases(db.cases.filter(isFinalizedDisposition));
   }, []);
 
   const getStatusLabel = (c: Case) => {
@@ -37,11 +39,7 @@ export default function DispositionStatus() {
       return item;
     });
     saveCases(updatedCases);
-    setCases(
-      updatedCases.filter(
-        c => c.intakeRoute === '감찰 처분' || c.intakeRoute === '감사 처분'
-      )
-    );
+    setCases(updatedCases.filter(isFinalizedDisposition));
   };
 
   const handleDeleteCase = (caseItem: Case) => {
